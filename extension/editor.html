@@ -32,10 +32,11 @@
   --accent:#4b8fe0; --accent-ink:#0b1320; --sel:#22344d; --danger:#ef8a80; --ok:#7cc47f; --focus:#7fb0ee; --edge:#7a879b; --scrim:rgba(0,0,0,.6); color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
-html{background:var(--bar)}  /* so any home-indicator strip under the body matches the bottom bar, never a black gap */
+html{background:var(--bar)}
+.tabs,.mainwrap{background:var(--bg)}  /* body is dark (the colour iPadOS samples for its status strip); the page areas stay light */  /* so any home-indicator strip under the body matches the bottom bar, never a black gap */
 /* iPadOS/iOS 26 tints the status-bar strip from a sticky/fixed bar touching the top edge (theme-color is ignored), so .bar is sticky */
 @supports (height:100dvh){ body{height:100dvh} }
-body{margin:0;font:13px/1.4 var(--font);color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+body{margin:0;font:13px/1.4 var(--font);color:var(--ink);background:var(--bar);display:flex;flex-direction:column;overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .bar :focus-visible,.mobbar :focus-visible{outline-color:#fff}
