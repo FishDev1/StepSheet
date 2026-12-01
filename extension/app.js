@@ -438,8 +438,23 @@ async function doOpen(){
 async function openFromFile(f){ try{ loadDoc(await readSoeFile(f)); toast("Opened "+f.name); }
   catch(e){ let diag=""; try{ const buf=await f.arrayBuffer(); const head=new TextDecoder("iso-8859-1").decode(buf.slice(0,40)).replace(/\s+/g," ").trim(); diag=` [${buf.byteLength} bytes; starts: "${head}"]`; }catch(_){}
     toast("Couldn't open "+f.name+": "+e.message+diag,12000); } }
+// A file still called untitled gets a real name: number + title from the header (like the PDF), else the user types one.
+const isUntitled=()=>!D.name||/^untitled\.soe$/i.test(D.name);
+const cleanName=x=>(x||"").replace(/[\\/]+/g,"-").replace(/[:*?"<>|\u0000-\u001f]+/g,"").replace(/\s+/g," ").trim().slice(0,150).trim();
+function suggestedSoeName(){ const p=pdfFileName(D,"en").replace(/\.pdf$/i,""); return p&&!/^untitled$/i.test(p)?p:""; }
+function askFileName(title,init){ return new Promise(res=>{ modal(`<h2>${esc(title)}</h2><p class="hint">The .soe file will be saved with this name.</p>
+  <input class="f" id="fnIn" style="width:100%;box-sizing:border-box" value="${esc(init)}" placeholder="e.g. 000123 RAIL INSTALL" autocomplete="off" autocapitalize="characters">
+  <div class="acts"><button class="lbtn" data-r="0">Cancel</button><button class="lbtn primary" data-r="1">Save</button></div>`,(d,close)=>{
+    const inp=d.querySelector("#fnIn"), go=ok=>{ const v=cleanName(inp.value.replace(/\.soe$/i,"")); if(ok&&!v){ inp.focus(); return; } close(); res(ok?v+".soe":null); };
+    d.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>go(b.dataset.r==="1")); inp.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); go(true); } };
+    setTimeout(()=>{ inp.focus(); inp.select(); },30); }); }); }
+async function renameFile(){ const n=await askFileName("File name",(D.name||"").replace(/\.soe$/i,"")||suggestedSoeName()); if(!n||n===D.name) return;
+  D.name=n; fileHandle=null; changed(true); toast("Renamed to "+n+". Save to keep it."); }
 async function doSave(as){
   const bytes=serializeSoe(D);
+  if(isUntitled()||as){ const sug=suggestedSoeName();
+    if(typeof window.showSaveFilePicker==="function"&&!inClaude()){ if(isUntitled()&&sug) D.name=sug+".soe"; }   // the save window lets them edit it
+    else { const n=await askFileName(as?"Save as":"Name this file",isUntitled()?sug:(D.name||"").replace(/\.soe$/i,"")); if(!n) return; D.name=n; } }
   if(!as && fileHandle && fileHandle.createWritable){
     try{ if(fileHandle.requestPermission && (await fileHandle.requestPermission({mode:"readwrite"}))!=="granted") throw Object.assign(new Error("denied"),{name:"NotAllowedError"});
       const w=await fileHandle.createWritable(); await w.write(bytes); await w.close(); afterSave(fileHandle.name); toast("Saved "+fileHandle.name); return; }
@@ -927,7 +942,7 @@ function renderOpt(){ const d=D;
     ${Object.entries(flags).map(([k,l])=>`<label class="chk"><input type="checkbox" id="sec_${k}" data-sec="${k}" ${isT(d.security[k])?"checked":""}> Allow ${l}</label>`).join("")}</div>
   <div class="card"><h3>Colors</h3>${["Check","Work Content","Verify","Safety","Quality","Border"].map(k=>`<div class="fr"><label for="c_${k.replace(/ /g,"")}">${k}</label><div style="display:flex;gap:8px;align-items:center">${k!=="Border"?shapeSVG(k,null,22):""}<input type="color" id="c_${k.replace(/ /g,"")}" data-color="${k}" value="${color(k).toLowerCase()}"></div></div>`).join("")}
     <button class="lbtn" data-act="resetcolors">Reset colors</button></div></div>
-    <p class="hint" style="margin-top:12px">StepSheet build 57${"launchQueue" in window?" · can open .soe files from Windows":""}<br>
+    <p class="hint" style="margin-top:12px">StepSheet build 58${"launchQueue" in window?" · can open .soe files from Windows":""}<br>
       Last start: ${!("launchQueue" in window)?"this browser can't open files from Windows":!lastLaunch?"normal (the browser didn't start it as an app)":lastLaunch.files?`from a file (${esc(lastLaunch.names)})`:"as an app, but the browser passed no file"}</p>`; }
 
 /* ===================================================================== events */
@@ -1333,6 +1348,7 @@ async function act(a,btn){ const T=D.tasks;
     case "new": if(await confirmDiscard()) loadDoc(blankDoc()); break;
     case "open": doOpen(); break;
     case "save": doSave(false); break;
+    case "rename": renameFile(); break;
     case "saveas": doSave(true); break;
     case "pdf": doPdf("instructions"); break;
     case "pdfes": doPdf("es"); break;
