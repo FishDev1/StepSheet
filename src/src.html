@@ -226,6 +226,12 @@ h3{margin:2px 0 10px;font-size:14px}
   select.s,input.f{min-height:38px}
   .menu button{padding:10px 14px}
 }
+/* Tablets: everything about 15% bigger. Zoom goes on the auto-height pieces and on what's inside the scroll area,
+   never on the full-height layout boxes, so the page still fits the screen exactly. Mark up has its own touch sizes. */
+@media (pointer:coarse) and (min-width:761px){
+  .bar>*,.tabs,main>*,.status{zoom:var(--tz,1.15)}
+  .menu button{font-size:15px}   /* menus are placed by script in screen pixels, so they get bigger text instead of zoom */
+}
 /* Desktop-only on touch (phones + tablets): analysis/Spanish tabs and their toolbar actions. */
 @media (pointer:coarse){ .tabs .tab-adv,.tb .adv{display:none} .tb .sep{display:none} }
 /* ---- Steps as cards ---- */
