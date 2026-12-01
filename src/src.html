@@ -24,13 +24,15 @@ html,body{height:100%}
 html{background:var(--bar)}
 .tabs,.mainwrap{background:var(--bg)}  /* body is dark (the colour iPadOS samples for its status strip); the page areas stay light */  /* so any home-indicator strip under the body matches the bottom bar, never a black gap */
 @supports (height:100dvh){ body{height:100dvh} }
+/* .bar: when the system draws over the top edge (installed app on iPhone/iPad), iOS/iPadOS 26 fades a gray blur down past the
+   reported safe area, so the bar adds up to 24px more room there; on a desktop browser the inset is 0 and nothing changes */
 /* Installed app: no browser toolbars, so fill the whole screen (iOS 26 reports 100dvh short of the bottom edge there) */
 @media (display-mode:standalone){ body{height:100vh} @supports (height:100lvh){ body{height:100lvh} } }
 body{margin:0;font:13px/1.4 var(--font);color:var(--ink);background:var(--bar);display:flex;flex-direction:column;overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .bar :focus-visible,.mobbar :focus-visible{outline-color:#fff}
-.bar{background:var(--bar);color:var(--bar-ink);padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.bar{background:var(--bar);color:var(--bar-ink);padding-top:calc(8px + env(safe-area-inset-top,0px) + min(env(safe-area-inset-top,0px),24px));padding-bottom:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .bar-top{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 220px}
 .brand{font-weight:700;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .mark{width:20px;height:20px;flex:none}
@@ -153,7 +155,7 @@ h3{margin:2px 0 10px;font-size:14px}
 /* Phones and small tablets: steps become cards, toolbar swipes sideways, row tools sit at the bottom. */
 @media (max-width:760px){
   body{font-size:15px}
-  .bar{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px}
+  .bar{padding-top:calc(6px + env(safe-area-inset-top,0px) + min(env(safe-area-inset-top,0px),24px));padding-bottom:6px}
   .bar-top .file{font-size:13px}
   .tb{flex-wrap:wrap;gap:6px}
   .lbl-full{display:none} .lbl-short{display:inline}
@@ -305,7 +307,7 @@ input.pill.code{border:1px solid var(--edge);border-radius:999px;background:var(
 @media (prefers-reduced-motion:reduce){ .toast{transition:none} }
 /* ---- Phones: one toolbar row, short tab names, and a compact step card that fits on one screen ---- */
 @media (max-width:760px){
-  .bar{gap:6px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:8px}
+  .bar{gap:6px;padding-top:calc(6px + env(safe-area-inset-top,0px) + min(env(safe-area-inset-top,0px),24px));padding-bottom:8px}
   .bar-top{flex-basis:100%;gap:8px} .brand{font-size:15px} .mark{width:18px;height:18px}
   .tb{display:flex;flex-wrap:nowrap;width:100%;gap:6px}
   .tb .btn{flex:1 1 auto;padding:6px 6px;font-size:14px;text-align:center;min-height:38px;white-space:nowrap}
@@ -340,7 +342,7 @@ html,body,*{touch-action:manipulation}   /* every element: the rule doesn't pass
 /* ---- Photo markup editor ---- */
 .mk,.mk *,.thumb,.thumb *{-webkit-tap-highlight-color:transparent}
 .mk{position:fixed;inset:0;z-index:35;background:#14181e;color:#eef1f5;display:flex;flex-direction:column;
-  padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+  padding:calc(env(safe-area-inset-top,0px) + min(env(safe-area-inset-top,0px),24px)) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 .mk[hidden]{display:none}
 .mk-top{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #2c333d}
 .mk-top h2{flex:1;margin:0;font-size:16px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
