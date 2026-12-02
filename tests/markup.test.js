@@ -179,7 +179,8 @@ run("photo markup", async b => {
   ok(await p.locator("#mk .mk-cropbar").isVisible(), "Crop shows Done cropping / Full photo");
   // drag the top-left corner handle in to the middle
   const cb2 = await p.locator("#mkCanvas").boundingBox();
-  await p.mouse.move(cb2.x + 2, cb2.y + 2); await p.mouse.down(); for (let k = 1; k <= 6; k++) await p.mouse.move(cb2.x + cb2.width * .5 * k / 6, cb2.y + cb2.height * .5 * k / 6); await p.mouse.up();
+  { const v = await p.evaluate(() => ({ cx: MK.cx, cy: MK.cy, sc: MK.scale, OW: MK.OW, OH: MK.OH })); const x0 = cb2.x - v.cx * v.sc, y0 = cb2.y - v.cy * v.sc, w = v.OW * v.sc, h = v.OH * v.sc;
+    await p.mouse.move(x0 + 2, y0 + 2); await p.mouse.down(); for (let k = 1; k <= 6; k++) await p.mouse.move(x0 + w * .5 * k / 6, y0 + h * .5 * k / 6); await p.mouse.up(); }
   await p.click('#mk [data-mk="cropok"]');
   const cr = await p.evaluate(() => ({ c: MK.crop, W: MK.W, H: MK.H, tool: MK.tool, bar: !document.querySelector("#mk .mk-cropbar").hidden }));
   ok(cr.c && Math.abs(cr.c.x - full.w / 2) < full.w * .03 && Math.abs(cr.c.w - full.w / 2) < full.w * .03 && cr.W === cr.c.w && cr.tool === "circle" && !cr.bar, "Dragging the corner and Done cropping crops to the lower-right quarter " + JSON.stringify(cr));
@@ -191,7 +192,7 @@ run("photo markup", async b => {
   // reopen: crop is still there and can be widened back out
   await p.click('[data-mkopen="2"]'); await p.waitForSelector("#mk:not([hidden])");
   ok(await p.evaluate(() => !!MK.crop && MK.W === MK.crop.w), "Reopening shows the cropped view");
-  await p.click('[data-mkt="crop"]'); ok(await p.evaluate(() => MK.W === MK.OW), "Crop tool shows the whole original again");
+  await p.click('[data-mkt="crop"]'); ok(await p.evaluate(() => MK.cx < 0 && MK.W > MK.OW), "Crop tool shows the whole original again");
   await p.click('#mk [data-mk="cropreset"]'); await p.click('#mk [data-mk="cropok"]');
   ok(await p.evaluate(() => MK.crop === null && MK.W === MK.OW), "Full photo removes the crop");
   await p.click('#mk [data-mk="undo"]'); ok(await p.evaluate(() => !!MK.crop), "Undo brings the crop back");
@@ -207,12 +208,39 @@ run("photo markup", async b => {
   ok(Math.abs(aft.rx - bef.rx) < .02 && Math.abs(aft.ry - bef.ry) < .02, "The mark stays in the same spot on the new photo");
   await p.click('#mk [data-mk="done"]'); await p.waitForSelector("#mk", { state: "hidden" });
   ok(await p.evaluate(() => { const t = D.tasks[2]; return t.markup && t.markup.items.length === 1 && !t.markup.crop && t.image_id !== t.markup.orig; }), "Done saves the new photo with the mark");
+  // ---- Rotate the photo ----
+  await p.click('[data-mkopen="2"]'); await p.waitForSelector("#mk:not([hidden])");
+  const r0 = await p.evaluate(() => { MK.items = [{ t: "box", x: 10, y: 20, w: 100, h: 50, c: "#e5191c", th: 2 }, { t: "arrow", x1: 0, y1: 0, x2: 40, y2: 10, c: "#e5191c", th: 2 }]; MK.crop = null; mkView(); mkFit(); return { W: MK.OW, H: MK.OH, id: MK.origId }; });
+  await p.click('#mk [data-mk="turn"]'); await p.waitForFunction(w => MK.OW !== w, r0.W);
+  const r1 = await p.evaluate(() => ({ W: MK.OW, H: MK.OH, b: MK.items[0], a: MK.items[1], W2: MK.W }));
+  ok(r1.W === r0.H && r1.H === r0.W && r1.W2 === r1.W, "Rotate turns the photo a quarter turn (width and height swap)");
+  ok(Math.abs(r1.b.x - (r0.H - 20 - 50)) < .5 && Math.abs(r1.b.y - 10) < .5 && r1.b.w === 50 && r1.b.h === 100, "A box turns with the photo " + JSON.stringify(r1.b));
+  ok(r1.a.x1 === r0.H && r1.a.y1 === 0 && r1.a.x2 === r0.H - 10 && r1.a.y2 === 40, "An arrow turns with the photo");
+  for (let k = 0; k < 3; k++) { const w = await p.evaluate(() => MK.OW); await p.click('#mk [data-mk="turn"]'); await p.waitForFunction(w => MK.OW !== w, w); }
+  const r4 = await p.evaluate(() => ({ W: MK.OW, id: MK.origId, b: MK.items[0] }));
+  ok(r4.W === r0.W && r4.id === r0.id && Math.abs(r4.b.x - 10) < .5 && Math.abs(r4.b.y - 20) < .5, "Four turns: back to the very same photo and marks");
+  await p.click('#mk [data-mk="turn"]'); await p.waitForFunction(w => MK.OW !== w, r0.W);
+  await p.click('#mk [data-mk="done"]'); await p.waitForSelector("#mk", { state: "hidden" });
+  const rsv = await p.evaluate(async () => { const t = D.tasks[2], b = await mkDecode(t.markup.orig), f = await mkDecode(t.image_id); return { ow: b.width, fw: f.width, fh: f.height }; });
+  ok(rsv.ow === r0.H && rsv.fw === r0.H && rsv.fh === r0.W, "Done saves the turned photo");
+  // crop frame: room around the photo, and the sides can be dragged
+  await p.click('[data-mkopen="2"]'); await p.waitForSelector("#mk:not([hidden])"); await p.evaluate(() => { MK.items = []; });
+  await p.click('[data-mkt="crop"]');
+  const cv = await p.evaluate(() => ({ cx: MK.cx, cy: MK.cy, W: MK.W, OW: MK.OW, sc: MK.scale }));
+  ok(cv.cx < 0 && cv.W > cv.OW, "Crop leaves room around the photo so the frame's corners aren't at the edge");
+  const cbx = await p.locator("#mkCanvas").boundingBox();
+  const ex = cbx.x + (cv.OW - cv.cx) * cv.sc, ey = cbx.y + cbx.height / 2;   // right edge, middle
+  await p.mouse.move(ex + 10, ey); await p.mouse.down(); for (let k = 1; k <= 5; k++) await p.mouse.move(ex + 10 - k * 40, ey + k * 3); await p.mouse.up();
+  const ce = await p.evaluate(() => ({ cr: MK.cr, OW: MK.OW, OH: MK.OH }));
+  ok(ce.cr.w < ce.OW - 50 && ce.cr.x === 0 && ce.cr.h === ce.OH && ce.cr.y === 0, "Dragging just outside the right side moves only that side " + JSON.stringify(ce.cr));
+  await p.click('#mk [data-mk="cancel"]'); await p.waitForTimeout(150); if (await p.isVisible('#dlg [data-r="1"]')) await p.click('#dlg [data-r="1"]');
+  await p.waitForSelector("#mk", { state: "hidden" });
   // ---- Crop an inset picture ----
   await p.click('[data-mkopen="2"]'); await p.waitForSelector("#mk:not([hidden])");
   await p.evaluate(async () => { const id = D.tasks[3].image_id; MK.insets.set(id, await mkDecode(id)); MK.items.push({ t: "img", id, x: 100, y: 100, w: 300, h: 225, c: "#e5191c", th: 2 }); MK.sel = MK.items.length - 1; mkUpdate(); });
   const ib = await p.evaluate(() => { const b = MK.insets.get(MK.items[MK.sel].id); return { w: b.width, h: b.height, ctr: mkCenter(MK.items[MK.sel]) }; });
   await p.click('[data-mkt="crop"]');
-  ok(await p.evaluate(b => !!MK.ic && MK.W === b.w && MK.H === b.h, ib), "With an inset picture selected, Crop shows just that picture");
+  ok(await p.evaluate(b => !!MK.ic && MK.W > b.w && MK.H > b.h && MK.cx < 0, ib), "With an inset picture selected, Crop shows just that picture");
   ok(await p.locator('#mk [data-mk="cropreset"]').innerText() === "Whole picture", "...and the reset button says Whole picture");
   await p.evaluate(() => { const S = mkCropSrc(); MK.cr = { x: S.w * .25, y: S.h * .25, w: S.w * .5, h: S.h * .5 }; });
   await p.click('#mk [data-mk="cropok"]');
@@ -235,7 +263,7 @@ run("photo markup", async b => {
   const card = p.evaluate(async () => { await setImages(2, [new File([window.__np], "better.png", { type: "image/png" })]); });
   await p.waitForSelector('#dlg [data-r="1"]'); ok(await p.locator("#dlg").innerText().then(t => /Keep the marks/.test(t)), "Adding a photo to a marked-up step asks whether to keep the marks");
   await p.click('#dlg [data-r="1"]'); await card;
-  ok(await p.evaluate(() => { const t = D.tasks[2]; return t.markup && t.markup.items.length === 2 && t.markup.items.some(i => i.t === "img" && i.id === D.tasks[3].image_id) && t.image_title === "better.png"; }), "Keep marks: the inset picture and mark move onto the new photo");
+  ok(await p.evaluate(() => { const t = D.tasks[2]; return t.markup && t.markup.items.length >= 2 && t.markup.items.some(i => i.t === "img" && i.id === D.tasks[3].image_id) && t.image_title === "better.png"; }), "Keep marks: the inset picture and mark move onto the new photo");
   const card2 = p.evaluate(async () => { await setImages(2, [new File([window.__np], "clean.png", { type: "image/png" })]); });
   await p.waitForSelector('#dlg [data-r="0"]'); await p.click('#dlg [data-r="0"]'); await card2;
   ok(await p.evaluate(() => !D.tasks[2].markup && D.tasks[2].image_title === "clean.png"), "Start clean: just the new photo");
