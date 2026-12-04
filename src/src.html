@@ -236,6 +236,13 @@ h3{margin:2px 0 10px;font-size:14px}
 @media (pointer:coarse){ .tabs .tab-adv,.tb .adv{display:none} .tb .sep{display:none} }
 /* ---- Steps as cards ---- */
 .cards{display:grid;gap:10px}
+.secbar{display:flex;align-items:center;gap:10px;margin:14px 0 -2px;padding:8px 12px;border-radius:10px;background:var(--bar);color:var(--bar-ink)}
+.secbar .seclbl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75;white-space:nowrap}
+.secbar .secin{flex:1;min-width:0;font:700 15px var(--font);color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 8px}
+.secbar .secin:hover{border-color:rgba(255,255,255,.25)} .secbar .secin:focus{outline:none;border-color:#6aa8ff;background:rgba(255,255,255,.08)}
+.secbar .secin::placeholder{color:inherit;opacity:.45;font-weight:400}
+.secbar .secx{background:none;border:0;color:inherit;font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;opacity:.7;border-radius:6px} .secbar .secx:hover{opacity:1;background:rgba(255,255,255,.12)}
+@media (max-width:760px){ .secbar .seclbl{display:none} }
 .scard{display:grid;grid-template-columns:48px 190px minmax(0,1fr);gap:14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .scard.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--sel)}
 .scard.dragover{box-shadow:0 -3px 0 0 var(--accent)}
@@ -417,6 +424,7 @@ html,body,*{touch-action:manipulation}   /* every element: the rule doesn't pass
   <button class="rowtool" data-act="dup">⧉<span>Copy</span></button>
   <button class="rowtool" data-act="up" aria-label="Move up">▲<span>Up</span></button>
   <button class="rowtool" data-act="down" aria-label="Move down">▼<span>Down</span></button>
+  <button class="rowtool" data-act="section">§<span>Section</span></button>
   <button class="rowtool" data-act="del">✕<span>Delete</span></button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
@@ -500,7 +508,7 @@ const KNOWN_SOE=(()=>{ const S=a=>new Set(a); const lr=["selected","machine","la
   return { roots:S(["mainroot","imageroot"]), mainroot:S(["version","FileInfo","FileProperties","isDirty","FileData"]), FileInfo:S(["name","url"]),
     FileProperties:S([...Object.keys(HEADER_LABELS),...Object.keys(HEADER_LABELS).map(k=>k+"_es"),"Advanced","Borders","Shapes","Template","SOETitle","Encrypt","password",...SECURITY_FLAGS,"Font","DefaultPPP","logo"]),
     logo:S(["imagepath","imageid"]), FileData:S(["Task"]),
-    Task:S(["VmsInfo","Analysis","cycletime","tasktype","PicsPerPage","caption","customtype","quality","caption_es","caption_es_src","code","markup"]),
+    Task:S(["VmsInfo","Analysis","cycletime","tasktype","PicsPerPage","caption","customtype","quality","caption_es","caption_es_src","code","markup","section"]),
     VmsInfo:S(["imagetitle","imagepath","imageid","FontSize"]), Analysis:S(["Muda","Setup","Work","ValueAdded","NonValueAdded","TQC"]),
     Muda:S(WASTES), Setup:S(lr), Work:S(lr) }; })();
 function parseSoe(text){
@@ -541,7 +549,7 @@ function parseSoe(text){
       image_id:g(t,"VmsInfo/imageid"),image_title:g(t,"VmsInfo/imagetitle"),image_path:g(t,"VmsInfo/imagepath"),font_size:g(t,"VmsInfo/FontSize","12")});
     task.quality=isT(g(t,"quality","false")); const ct=g(t,"customtype").trim(); if(CUSTOM_TYPES[ct]) task.tasktype=ct;
     if(!TASK_TYPES.includes(task.tasktype)) task.tasktype="Work Content";
-    task.caption_es=g(t,"caption_es"); task.caption_es_src=g(t,"caption_es_src"); task.code=g(t,"code");
+    task.caption_es=g(t,"caption_es"); task.caption_es_src=g(t,"caption_es_src"); task.code=g(t,"code"); task.section=g(t,"section");
     { const mj=g(t,"markup"); if(mj){ try{ const m=JSON.parse(mj); if(m&&m.orig&&Array.isArray(m.items)) task.markup=m; }catch(e){} } }
     { const e={}; keep(t,"Task",e); keep(kid(t,"VmsInfo"),"VmsInfo",e); keep(a,"Analysis",e); keep(kid(a,"Muda"),"Muda",e); keep(kid(a,"Setup"),"Setup",e); keep(kid(a,"Work"),"Work",e); if(Object.keys(e).length) task.extra=e; }
     if(a){ task.wastes=Object.fromEntries(WASTES.map(w=>[w,isT(g(a,"Muda/"+w,"false"))]));
@@ -571,7 +579,7 @@ function serializeSoe(d){
     o.push(X(t.extra,"Setup"),"</Setup><Work>"); for(const k of ["selected","machine","labor"]) o.push(ck(k,b(t.work[k])));
     o.push(X(t.extra,"Work"),"</Work>",ck("ValueAdded",b(t.value_added)),ck("NonValueAdded",b(t.non_value_added)),ck("TQC",b(t.tqc)),X(t.extra,"Analysis"),"</Analysis>",
       cd("cycletime",t.cycletime),ck("tasktype",CUSTOM_TYPES[t.tasktype]||t.tasktype),ck("PicsPerPage",t.pics_per_page),ck("caption",t.caption),
-      CUSTOM_TYPES[t.tasktype]?ck("customtype",t.tasktype):"",isQ(t)?ck("quality","true"):"",(t.caption_es||"").trim()?ck("caption_es",t.caption_es)+ck("caption_es_src",t.caption_es_src||""):"",(t.code||"").trim()?ck("code",t.code.trim()):"",t.markup&&t.markup.orig&&d.images[t.markup.orig]?ck("markup",JSON.stringify(t.markup)):"",X(t.extra,"Task"),"</Task>");
+      CUSTOM_TYPES[t.tasktype]?ck("customtype",t.tasktype):"",isQ(t)?ck("quality","true"):"",(t.caption_es||"").trim()?ck("caption_es",t.caption_es)+ck("caption_es_src",t.caption_es_src||""):"",(t.code||"").trim()?ck("code",t.code.trim()):"",(t.section||"").trim()?ck("section",t.section.trim()):"",t.markup&&t.markup.orig&&d.images[t.markup.orig]?ck("markup",JSON.stringify(t.markup)):"",X(t.extra,"Task"),"</Task>");
   }
   o.push(X(d.extra,"FileData"),"</FileData>",X(d.extra,"mainroot"),"</mainroot><imageroot><images>");
   const used=new Set(d.tasks.map(t=>t.image_id).filter(Boolean)); if(d.logo_id) used.add(d.logo_id);
@@ -711,13 +719,13 @@ function cellText(P,txt,x,y,w,h,font,size,align="left"){
   let yy=y+h/2+lines.length*size*1.1/2-size; P.fill(BLACK);
   for(const ln of lines){ if(align==="center") P.text(x+w/2,yy,ln,font,size,"center"); else P.text(x+4,yy,ln,font,size); yy-=size*1.1; }
 }
-function pdfHeader(P,d,W,H,logo,lang){
+function pdfHeader(P,d,W,H,logo,lang,sub){
   const h=lang==="es"?Object.fromEntries(Object.keys(HEADER_LABELS).map(k=>[k,((d.header_es||{})[k]||"").trim()||d.header[k]])):d.header, s=W<H?W/792:1, top=H-14, x0=10, x1=W-10;
   if(lang==="es"){ const tag="ESPAÑOL", tw_=tw(tag,"bold",10)+16; P.fill(BLACK); P.rect(x1-tw_,top-24,tw_,18,"f"); P.fill(WHITE); P.text(x1-tw_/2,top-19,tag,"bold",10,"center"); P.fill(BLACK); }
   const lw=96*s+20, lh=30;
   if(logo){ const k=Math.min(lw/logo.w,lh/logo.h); P.image(logo,18,top-10-lh+(lh-logo.h*k)/2,logo.w*k,logo.h*k); }
   P.fill(BLACK); const title=h.udc1||""; const fs=fit(title,"bold",18,x1-x0-2*(lw+20)); P.text(W/2,top-18,title,"bold",fs,"center");
-  if((h.udc2||"").trim()) P.text(W/2,top-32,h.udc2.trim(),"reg",10,"center");
+  { const st=sub!=null?sub:(h.udc2||"").trim(); if(st) P.text(W/2,top-32,st,sub!=null?"bold":"reg",sub!=null?11:10,"center"); }
   const useQ=d.tasks.some(t=>t.quality||t.tasktype==="Quality"); const rh=24, ty=top-56, cw1=118*s, legendW=(W>H?272*s:250)+(useQ?(W>H?70*s:62):0);
   P.stroke(BLACK); P.lw(1); P.rect(x0,ty-2*rh,x1-x0,2*rh); P.line(x0,ty-rh,x1,ty-rh); P.line(x0+cw1,ty,x0+cw1,ty-2*rh);
   cellText(P,h.udc3,x0,ty-rh,cw1,rh,"bold",7.5,"center");
@@ -734,16 +742,20 @@ function pdfFooter(P,d,W,pno,count,pdfName,dateText,lang){
   let c=((lang==="es"&&(d.header_es||{}).udc7)||d.header.udc7||"").trim(); if(pdfName){ const t=pdfName.length<=20?pdfName:"..."+pdfName.slice(-17); c=c?`${c}  - ${t}`:t; }
   P.text(W/2,12,c,"reg",9,"center"); if(dateText) P.text(W-20,12,dateText,"reg",10,"right");
 }
-function groupPages(tasks){ const pages=[]; let i=0; const lt=t=>LAYOUTS[t.pics_per_page]?t.pics_per_page:"4 Picture Landscape";
-  while(i<tasks.length){ const L=lt(tasks[i]); const [c,r]=LAYOUTS[L]; const chunk=[]; while(i<tasks.length&&chunk.length<c*r&&lt(tasks[i])===L){ chunk.push(i); i++; } pages.push([L,chunk]); } return pages; }
+// Sections: a step with a section name starts a new page, and that name is the PDF subtitle until the next section.
+// Steps before the first section use the document's own subtitle (sub=null).
+const secName=t=>(t&&t.section||"").trim();
+function groupPages(tasks){ const pages=[]; let i=0, sub=null; const lt=t=>LAYOUTS[t.pics_per_page]?t.pics_per_page:"4 Picture Landscape";
+  while(i<tasks.length){ if(secName(tasks[i])) sub=secName(tasks[i]); const L=lt(tasks[i]); const [c,r]=LAYOUTS[L]; const chunk=[];
+    while(i<tasks.length&&chunk.length<c*r&&lt(tasks[i])===L&&!(chunk.length&&secName(tasks[i]))){ chunk.push(i); i++; } pages.push([L,chunk,sub]); } return pages; }
 function today(){ const t=new Date(); return `${t.getMonth()+1}/${t.getDate()}/${t.getFullYear()}`; }
 
 async function buildInstructions(d,pdfName,progress,lang){
   const P=new PDF(); const logo=await pdfImage(d.logo_id); const pages=groupPages(d.tasks); if(!pages.length) pages.push(["4 Picture Landscape",[]]);
   const dateText=ST.add_date?today():""; let done=0;
   for(let pno=1;pno<=pages.length;pno++){
-    const [layout,idxs]=pages[pno-1]; const [cols,rows,orient]=LAYOUTS[layout]; const W=orient==="L"?792:612, H=orient==="L"?612:792;
-    P.addPage(W,H); const bodyTop=pdfHeader(P,d,W,H,logo,lang)-7, bodyBot=30, gap=7, x0=10, x1=W-10;
+    const [layout,idxs,sub]=pages[pno-1]; const [cols,rows,orient]=LAYOUTS[layout]; const W=orient==="L"?792:612, H=orient==="L"?612:792;
+    P.addPage(W,H); const bodyTop=pdfHeader(P,d,W,H,logo,lang,sub)-7, bodyBot=30, gap=7, x0=10, x1=W-10;
     const cw=(x1-x0-gap*(cols-1))/cols, ch=(bodyTop-bodyBot-gap*(rows-1))/rows, dense=cols*rows>=6;
     for(let k=0;k<idxs.length;k++){
       const ti=idxs[k], t=d.tasks[ti], col=k%cols, row=Math.floor(k/cols); const x=x0+col*(cw+gap), y=bodyTop-(row+1)*ch-row*gap;
@@ -1210,6 +1222,7 @@ function stepBar(){ const n=D.tasks.length, ix=sorted(), k=ix.length, first=ix[0
     <button class="lbtn" data-act="dup" aria-label="Duplicate ${what}">Duplicate</button>
     <button class="lbtn" data-act="up" aria-label="Move ${what} up" ${first<=0?"disabled":""}>▲ Up</button>
     <button class="lbtn" data-act="down" aria-label="Move ${what} down" ${last>=n-1?"disabled":""}>▼ Down</button>
+    <button class="lbtn" data-act="section" title="Start a section here: its name becomes the PDF subtitle for these steps, on a new page">§ Section</button>
     <button class="lbtn danger" data-act="del" aria-label="Delete ${what}">Delete</button>
     <span class="hint sbtip">Tip: Tab in a task box goes to the next step</span></div>`; }
 const rowA=i=>`data-row="${i}" class="${sel.has(i)?"sel":""}"`;
@@ -1219,7 +1232,7 @@ function renderVI(){
   if(!D.tasks.length) return `<div class="panel"><div class="empty"><div>No steps yet.</div><div class="row"><button class="lbtn primary" data-act="add">+ Add a step</button><button class="lbtn" data-act="open">Open a .soe file</button></div></div></div>`;
   const opt=(list,v,lab=x=>x)=>list.map(x=>`<option value="${esc(x)}" ${x===v?"selected":""}>${esc(lab(x))}</option>`).join("");
   return `${stepBar()}<div class="cards">${D.tasks.map((t,i)=>{ const has=t.image_id&&D.images[t.image_id], qt=t.tasktype==="Quality";
-    return `<article class="scard ${sel.has(i)?"sel":""}" data-row="${i}" aria-label="Step ${i+1}">
+    return `${secName(t)||t._secNew?`<div class="secbar" data-row="${i}"><span class="seclbl">§ Section · PDF subtitle</span><input class="secin" id="sec${i}" data-f="section" data-i="${i}" value="${esc(t.section||"")}" maxlength="80" placeholder="e.g. STATION 1 or ELECTRICAL" aria-label="Section name starting at step ${i+1}" autocomplete="off"><button class="secx" data-secrm="${i}" aria-label="Remove this section" title="Remove this section (the steps stay)">×</button></div>`:""}<article class="scard ${sel.has(i)?"sel":""}" data-row="${i}" aria-label="Step ${i+1}">
     <div class="snum"><button class="selbtn" data-sel="${i}" aria-label="Select step ${i+1}" title="Select. Ctrl or Shift for several.">${shapeSVG(t.tasktype,i+1,40,isQ(t))}</button><span class="handle" draggable="true" data-drag="${i}" title="Drag to reorder" aria-hidden="true">⋮⋮</span></div>
     <div class="thumb ${has?"has":""}" data-img="${i}" tabindex="0" role="button" aria-label="${has?"Change":"Add"} picture for step ${i+1}" title="Click, drop or paste a picture">${has?`${imgTag(t.image_id)}<button class="x" data-rmimg="${i}" aria-label="Remove picture from step ${i+1}">×</button><button type="button" class="mkbtn" data-mkopen="${i}" aria-label="Mark up picture for step ${i+1}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>Mark up</button>`:"＋ Add photo"}</div>
     <div class="sbody"><textarea class="cap" id="cap${i}" spellcheck="true" data-f="caption" data-i="${i}" aria-label="Task for step ${i+1}" placeholder="What to do in this step">${esc(t.caption)}</textarea>
@@ -1394,6 +1407,7 @@ document.addEventListener("click",e=>{
   const uw=e.target.closest("[data-unwaste]"); if(uw){ const i=+uw.dataset.unwaste; D.tasks[i].wastes[uw.dataset.w]=false; changed(true); setTimeout(()=>{ const b=$(`[data-wastemenu="${i}"]`); b&&b.focus(); },0); return; }
   const n=e.target.closest("[data-sel]");
   if(n){ const i=+n.dataset.sel; if(e.shiftKey){ sel=new Set(); for(let k=Math.min(lastClick,i);k<=Math.max(lastClick,i);k++) sel.add(k); } else if(e.ctrlKey||e.metaKey){ sel.has(i)?sel.delete(i):sel.add(i); if(!sel.size) sel.add(i); } else sel=new Set([i]); lastClick=i; markSel(); return; }
+  const sx=e.target.closest("[data-secrm]"); if(sx){ e.stopPropagation(); const t=D.tasks[+sx.dataset.secrm]; t.section=""; delete t._secNew; changed(true); return; }
   const rm=e.target.closest("[data-rmimg]"); if(rm){ e.stopPropagation(); const t=D.tasks[+rm.dataset.rmimg]; t.image_id=t.image_title=t.image_path=""; delete t.markup; changed(true); return; }
   const mo=e.target.closest("[data-mkopen]"); if(mo){ e.stopPropagation(); markupOpen(+mo.dataset.mkopen); return; }
   const im=e.target.closest("[data-img]"); if(im){ pickImageFor=+im.dataset.img; $("#imgInput").value=""; $("#imgInput").click(); return; }
@@ -1428,6 +1442,8 @@ document.addEventListener("input",e=>{ const el=e.target;
   else if(el.dataset.es!=null){ const t=D.tasks[+el.dataset.es]; t.caption_es=el.value; t.caption_es_src=(t.caption||"").trim(); changed(); const chip=el.closest("tr")?.querySelector(".chip"); if(chip){ chip.className="chip "+(el.value.trim()?"ok":"miss"); chip.textContent=el.value.trim()?"Translated":"Missing"; } }
   else if(el.dataset.o!=null){ D[el.dataset.o]=el.type==="checkbox"?el.checked:el.value; changed(); }
 });
+document.addEventListener("focusout",e=>{ const el=e.target; if(!el.classList||!el.classList.contains("secin")) return;   // an emptied section name removes the section
+  const t=D.tasks[+el.dataset.i]; if(t) delete t._secNew; if(t&&!secName(t)){ t.section=""; setTimeout(render,0); } });
 document.addEventListener("change",e=>{ const el=e.target;
   if(el.dataset.value!=null){ const t=D.tasks[+el.dataset.value]; t.value_added=el.value==="VA"; t.tqc=el.value==="TQC"; t.non_value_added=el.value==="NVA"; changed(true); }
   else if(el.dataset.sw!=null){ const t=D.tasks[+el.dataset.sw], toS=el.value==="setup", from=toS?t.work:t.setup, to=toS?t.setup:t.work; to.selected=true; from.selected=false; to.machine=from.machine||to.machine; to.labor=from.labor||to.labor; from.machine=from.labor=false; changed(true); }
@@ -1830,7 +1846,9 @@ async function act(a,btn){ const T=D.tasks;
     case "install": pwaInstall(); break;
     case "add": { const prev=T[T.length-1], t=blankTask((prev&&prev.pics_per_page)||D.default_ppp); if(prev) t.font_size=prev.font_size; T.push(t); sel=new Set([T.length-1]); if(tab!=="an") tab="vi"; changed(true); setTimeout(()=>{$("#main").scrollTop=1e9; const c=$("#cap"+(T.length-1))||$("#ct"+(T.length-1)); c&&c.focus();},0); break; }
     case "insert": { const i=sorted()[0]??0; T.splice(i,0,blankTask(D.default_ppp)); sel=new Set([i]); changed(true); break; }
-    case "dup": { const ix=sorted(); const cp=ix.map(i=>JSON.parse(JSON.stringify(T[i]))); const at=ix[ix.length-1]+1; T.splice(at,0,...cp); sel=new Set(cp.map((_,k)=>at+k)); changed(true); break; }
+    case "section": { const ix=sorted(); if(!ix.length) return; const i=ix[0], t=T[i]; if(!secName(t)){ t._secNew=true; render(); }
+      const inp=$("#sec"+i); if(inp){ inp.focus(); inp.select(); inp.scrollIntoView({block:"center",behavior:"smooth"}); } break; }
+    case "dup": { const ix=sorted(); const cp=ix.map(i=>{ const c=JSON.parse(JSON.stringify(T[i])); c.section=""; delete c._secNew; return c; }); const at=ix[ix.length-1]+1; T.splice(at,0,...cp); sel=new Set(cp.map((_,k)=>at+k)); changed(true); break; }
     case "del": { const ix=sorted(); if(!ix.length) return; const removed=ix.map(i=>[i,T[i]]); ix.slice().reverse().forEach(i=>T.splice(i,1)); sel=new Set([Math.max(0,Math.min(ix[0],T.length-1))]); changed(true);
       undoDel=removed; toastUndo(`Deleted ${removed.length} step${removed.length>1?"s":""}`); break; }
     case "undo": if(undoDel){ undoDel.forEach(([i,t])=>D.tasks.splice(i,0,t)); sel=new Set(undoDel.map(x=>x[0])); undoDel=null; changed(true); toast("Restored"); } break;

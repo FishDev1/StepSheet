@@ -247,6 +247,13 @@ h3{margin:2px 0 10px;font-size:14px}
 @media (pointer:coarse){ .tabs .tab-adv,.tb .adv{display:none} .tb .sep{display:none} }
 /* ---- Steps as cards ---- */
 .cards{display:grid;gap:10px}
+.secbar{display:flex;align-items:center;gap:10px;margin:14px 0 -2px;padding:8px 12px;border-radius:10px;background:var(--bar);color:var(--bar-ink)}
+.secbar .seclbl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75;white-space:nowrap}
+.secbar .secin{flex:1;min-width:0;font:700 15px var(--font);color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 8px}
+.secbar .secin:hover{border-color:rgba(255,255,255,.25)} .secbar .secin:focus{outline:none;border-color:#6aa8ff;background:rgba(255,255,255,.08)}
+.secbar .secin::placeholder{color:inherit;opacity:.45;font-weight:400}
+.secbar .secx{background:none;border:0;color:inherit;font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;opacity:.7;border-radius:6px} .secbar .secx:hover{opacity:1;background:rgba(255,255,255,.12)}
+@media (max-width:760px){ .secbar .seclbl{display:none} }
 .scard{display:grid;grid-template-columns:48px 190px minmax(0,1fr);gap:14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .scard.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--sel)}
 .scard.dragover{box-shadow:0 -3px 0 0 var(--accent)}
@@ -428,6 +435,7 @@ html,body,*{touch-action:manipulation}   /* every element: the rule doesn't pass
   <button class="rowtool" data-act="dup">⧉<span>Copy</span></button>
   <button class="rowtool" data-act="up" aria-label="Move up">▲<span>Up</span></button>
   <button class="rowtool" data-act="down" aria-label="Move down">▼<span>Down</span></button>
+  <button class="rowtool" data-act="section">§<span>Section</span></button>
   <button class="rowtool" data-act="del">✕<span>Delete</span></button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
