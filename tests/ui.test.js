@@ -52,7 +52,7 @@ run("editing (desktop)", async b => {
   // menus: File / PDF contents
   await p.click('[data-tab="vi"]'); ok(await p.evaluate(()=>['new','open','save','saveas'].every(k=>{ const e=document.querySelector('#tb [data-act="'+k+'"]'); return e&&e.offsetParent!==null; })),'New, Open, Save, Save As are direct toolbar buttons');
   await p.click('[data-menu="pdf"]'); const pm=await p.$$eval('.menu button',x=>x.map(y=>y.textContent.replace(/times.*$/,'')).join('|')); ok(pm.includes('Analysis PDF')&&pm.includes('Export steps to Excel'),'Create PDF menu: '+pm); await p.keyboard.press('Escape');
-  await p.click('[data-act="copilot"]'); ok((await p.$$eval('.menu button',x=>x.length))===4,'Copilot menu opens'); await p.keyboard.press('Escape');
+  await p.click('[data-act="copilot"]'); ok((await p.$$eval('.menu button',x=>x.length))===5,'Copilot menu opens'); await p.keyboard.press('Escape');
   // accessible names on icon-only controls
   const unnamed=await p.evaluate(()=>[...document.querySelectorAll('button,select,input,textarea,[role=button]')].filter(e=>e.offsetParent!==null).filter(e=>{ const n=(e.getAttribute('aria-label')||e.textContent||'').trim(); const lab=e.labels&&e.labels.length; return !n&&!lab&&!e.title; }).map(e=>e.outerHTML.slice(0,80)));
   ok(!unnamed.length,'Every visible control has a name '+JSON.stringify(unnamed));

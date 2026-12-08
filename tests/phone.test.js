@@ -27,7 +27,7 @@ run("phones", async b => {
     ok(/Total time 65/.test(await p.locator("#status").innerText()), name + ": status line shows the total time");
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), name + ": still no sideways scrolling with the Time box");
     await p.click('#tabs [data-tab="opt"]');
-    ok(await p.locator(".copilot-card [data-cp]").count() === 4, name + ": Copilot card with 4 actions in Settings");
+    ok(await p.locator(".copilot-card [data-cp]").count() === 5, name + ": Copilot card with 5 actions in Settings");
     ok(!errs.length, name + ": no console errors " + JSON.stringify(errs));
     await ctx.close();
   }
