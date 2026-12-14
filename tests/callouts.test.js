@@ -48,5 +48,30 @@ run("callouts", async b => {
     reviewPaste(parseSteps("1. [Work Content] {1} S1 new\n2. [Work Content] {2} S2\n3. [Work Content] {3} S3\n4. [Work Content] {4,5} S4 and S5")); });
   await p.waitForSelector(".revlist"); await p.click("#dlg [data-apply]"); await p.waitForTimeout(200);
   ok(await p.evaluate(() => D.tasks.length === 4 && D.tasks[0].callouts.map(c => calloutText(c)).join("|") === "Reference drawing: Step 4|See Step 4"), "After Reformat, callouts still point at the right (bundled) step");
+  // ---- Copilot: links travel as [Link: ... Step {N}] ----
+  await p.evaluate(() => { D = blankDoc(); D.tasks = []; for (let k = 0; k < 6; k++) { const t = blankTask(); t.caption = "S" + (k + 1); D.tasks.push(t); } ensureUids();
+    D.tasks[1].callouts = [{ to: D.tasks[5].uid, kind: "fail", note: "" }, { to: D.tasks[4].uid, kind: "see", note: "If pressure drops, go to" }]; render(); });
+  const txt2 = await p.evaluate(() => stepsText());
+  ok(/2\. \[Work Content\] S2 \[Link: If it fails, go to Step \{6\}\] \[Link: If pressure drops, go to Step \{5\}\]/.test(txt2), "Copied steps carry link tags with the original step number in braces");
+  ok(await p.evaluate(() => /MY original step number; do not renumber it/.test(vwiSourceText())), "Reformat request tells Copilot how to keep links");
+  ok(await p.evaluate(() => { const r = parseSteps("1. [Work Content] A [Link: To diagnose, see Step {6}] [Code: ABYC H-24]\n2. [Check] B [link: Reference drawing: step 3]"); const a = r.steps[0], b = r.steps[1];
+    return r.hasLinks && a.caption === "A" && a.code === "ABYC H-24" && a.links[0].kind === "diag" && a.links[0].orig && a.links[0].n === 6 && b.links[0].kind === "drawing" && !b.links[0].orig && b.links[0].n === 3; }), "Paste reads link tags (with or without braces) next to code tags");
+  // Copilot bundles 1+2, renumbers, keeps {6} and {5}, and adds a new link from new step 4 to new step 1
+  await p.evaluate(() => reviewPaste(parseSteps("1. [Work Content] {1,2} S1 and S2 [Link: If it fails, go to Step {6}] [Link: If pressure drops, go to Step {5}]\n2. [Work Content] {3} S3\n3. [Work Content] {4} S4\n4. [Verify] {5} S5 [Link: Go to Step 1]\n5. [Work Content] {6} S6")));
+  await p.waitForSelector(".revlist");
+  const rv = await p.textContent(".revlist");
+  ok(/If it fails, go to Step 5 · S6/.test(rv) && /If pressure drops, go to Step 4 · S5/.test(rv) && /Go to Step 1 · S1 and S2/.test(rv), "Review shows each link with the step number it will have after Apply");
+  await p.click("#dlg [data-apply]"); await p.waitForTimeout(200);
+  const res = await p.evaluate(() => D.tasks.map(t => (t.callouts || []).map(c => calloutText(c)).join("|")));
+  ok(JSON.stringify(res) === JSON.stringify(["If it fails, go to Step 5|If pressure drops, go to Step 4", "", "", "Go to Step 1", ""]), "After Apply the links point at the right steps " + JSON.stringify(res));
+  // Copilot dropped all link tags: steps keep their links
+  await p.evaluate(() => reviewPaste(parseSteps("1. [Work Content] {1} X1\n2. [Work Content] {2} X2\n3. [Work Content] {3} X3\n4. [Verify] {4} X4\n5. [Work Content] {5} X5")));
+  await p.waitForSelector(".revlist"); await p.click("#dlg [data-apply]"); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => calloutText(D.tasks[0].callouts[0]) === "If it fails, go to Step 5" && calloutText(D.tasks[3].callouts[0]) === "Go to Step 1"), "If Copilot leaves out every link tag, steps keep their links");
+  // Add to bottom: {N} = existing step, bare N = pasted step
+  await p.evaluate(() => copilotDo("paste")); await p.waitForSelector("#pasteBox");
+  await p.fill("#pasteBox", "1. [Check] Leak check [Link: If it fails, go to Step 2] [Link: Reference drawing: Step {3}]\n2. [Work Content] Find the leak");
+  await p.click('#dlg [data-a="append"]'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => D.tasks.length === 7 && D.tasks[5].callouts.map(c => calloutText(c)).join("|") === "If it fails, go to Step 7|Reference drawing: Step 3"), "Add to bottom links to new and existing steps");
   ok(!errs.length, "No console errors " + JSON.stringify(errs));
 });

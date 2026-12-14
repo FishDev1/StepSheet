@@ -247,6 +247,7 @@ h3{margin:2px 0 10px;font-size:14px}
 .lkrow:hover{background:var(--panel2)} .lkrow.on{background:rgba(47,123,224,.14);outline:2px solid #2f7be0;outline-offset:-2px} .lkn{font-weight:700;min-width:2.2em} .lkt{flex:1}
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root:not([data-theme="light"]) .callout.broken{background:#3a1515;color:#ffb3b3} }
 :root[data-theme="dark"] .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root[data-theme="dark"] .callout.broken{background:#3a1515;color:#ffb3b3}
+.revnow.lchg{background:rgba(232,185,49,.18);border-radius:6px} .revnow .lks{display:inline-block;vertical-align:top}
 .revsec{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:6px;background:var(--bar);color:var(--bar-ink);font-weight:700;font-size:12px} .revsec.chg{outline:2px solid #e8b931}
 .secbar{display:flex;align-items:center;gap:10px;margin:14px 0 -2px;padding:8px 12px;border-radius:10px;background:var(--bar);color:var(--bar-ink)}
 .secbar .seclbl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75;white-space:nowrap}
@@ -1012,14 +1013,24 @@ window.addEventListener("pagehide",()=>{ if(draftTimer) writeDraft(false); });
 /* ===================================================================== text bridge (Copilot / Excel) */
 function stepsText(){ const h=D.header; const lines=[];
   if(h.udc1) lines.push("Title: "+h.udc1); if(h.udc4) lines.push("Document: "+h.udc4); lines.push("");
-  D.tasks.forEach((t,i)=>{ if(secName(t)) lines.push("Section: "+secName(t)); lines.push(`${i+1}. [${typeTag(t)}] ${(t.caption||"").replace(/\s*\n\s*/g," ").trim()}${(t.code||"").trim()?" [Code: "+t.code.trim()+"]":""}`); }); return lines.join("\n"); }
+  D.tasks.forEach((t,i)=>{ if(secName(t)) lines.push("Section: "+secName(t)); lines.push(`${i+1}. [${typeTag(t)}] ${(t.caption||"").replace(/\s*\n\s*/g," ").trim()}${linkTags(t)}${(t.code||"").trim()?" [Code: "+t.code.trim()+"]":""}`); }); return lines.join("\n"); }
 // "Section: STATION 1" on its own line starts a section at the next step (also "## Section: ...", "**Section: ...**")
 const SECTION_LINE=/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(?:[=\-]{2,}\s*)?section\s*[:\-–]\s*(.+?)\s*(?:[=\-]{2,})?\s*(?:\*\*|__)?\s*$/i;
 // A trailing [Code: ABYC E-11] tag fills the step's USCG / ABYC Code box. code is null when no tag was given.
-function takeCode(body){ let code=null; const re=/\s*[\[(]\s*(?:codes?|ref|standards?)\s*:\s*([^\])]*)[\])]\s*$/i; let m;
+// Callouts travel through Copilot as [Link: <wording> Step {7}]. A number in braces is the step's number in the
+// text StepSheet copied (the original numbering); a bare number is the numbering of the pasted answer itself.
+function linkTags(t){ return (t.callouts||[]).map(c=>{ const i=stepIndexOf(c.to); if(i<0) return ""; const k=CALLOUT_KINDS[c.kind]||CALLOUT_KINDS.see;
+  return ` [Link: ${(c.note||"").trim()||k[0]} Step {${i+1}}]`; }).join(""); }
+function readLink(v){ v=v.replace(/\*\*/g,"").trim(); const m=v.match(/^(.*?)\s*(?:step|paso)?\s*(\{\s*\d+\s*\}|#?\d+)\s*\.?$/i); if(!m) return null;
+  const n=+m[2].replace(/[^\d]/g,""), orig=/\{/.test(m[2]), lab=m[1].replace(/\s*(?:step|paso)\s*$/i,"").trim()||"See";
+  const kind=Object.keys(CALLOUT_KINDS).find(k=>CALLOUT_KINDS[k].some(x=>x.toLowerCase()===lab.toLowerCase()));
+  return {n,orig,kind:kind||"see",note:kind?"":lab}; }
+function takeCode(body){ const links=[]; body=String(body).replace(/\s*\[\s*links?\s*:\s*([^\]]*)\]/gi,(all,v)=>{ const l=readLink(v); if(l) links.push(l); return ""; });
+  const out=takeCode0(body); out.links=links; return out; }
+function takeCode0(body){ let code=null; const re=/\s*[\[(]\s*(?:codes?|ref|standards?)\s*:\s*([^\])]*)[\])]\s*$/i; let m;
   while((m=body.match(re))){ const v=m[1].replace(/\*\*/g,"").trim(); code=code==null?v:(v?v+(code?", "+code:""):code); body=body.slice(0,m.index); }
   return {body:body.trim(),code}; }
-function parseSteps(text){ const steps=[], loose=[]; let title="", numbered=false, pendSec=null, hasSections=false;
+function parseSteps(text){ const steps=[], loose=[]; let title="", numbered=false, pendSec=null, hasSections=false, hasLinks=false;
   // A leading tag sets the step type: [Check], [Quality]. "+ Quality" after another type flags it quality-critical: [Check + Quality].
   const readTag=raw=>{ const parts=raw.split(/\s*(?:\+|,|&|\/|\band\b)\s*/i).map(x=>x.trim().toLowerCase().replace(/\s+/g," ")).filter(Boolean); if(!parts.length) return null;
     let type=null, quality=false; for(const x of parts){ if(/^quality(\s*critical)?$/.test(x)) quality=true; else if(/^(work content|work)$/.test(x)&&!type) type="Work Content"; else if(/^(check|verify|safety)$/.test(x)&&!type) type=x[0].toUpperCase()+x.slice(1); else return null; }
@@ -1033,13 +1044,13 @@ function parseSteps(text){ const steps=[], loose=[]; let title="", numbered=fals
     const tm=s.match(/^title\s*:\s*(.+)$/i); if(tm){ title=tm[1].trim(); continue; }
     if(/^document\s*:/i.test(s)) continue;
     const m=s.match(/^(?:step\s*)?(\d+)\s*[.):\-]\s*(.*)$/i) || s.match(/^[-*]\s+(.*)$/);
-    if(!m){ if(steps.length&&numbered){ const L=steps[steps.length-1], kc=takeCode(L.caption+" "+s); L.caption=kc.body; if(kc.code!=null) L.code=L.code?L.code+", "+kc.code:kc.code; } else if(!/^```/.test(s)) loose.push(s); continue; }
+    if(!m){ if(steps.length&&numbered){ const L=steps[steps.length-1], kc=takeCode(L.caption+" "+s); L.caption=kc.body; if(kc.code!=null) L.code=L.code?L.code+", "+kc.code:kc.code; if(kc.links.length){ L.links=(L.links||[]).concat(kc.links); hasLinks=true; } } else if(!/^```/.test(s)) loose.push(s); continue; }
     numbered=true;
     let {type,quality,body}=takeTag((m.length===3?m[2]:m[1]).replace(/\*\*|__/g,"").trim());
     let src=null; const sm=body.match(/^\{\s*([\d,\s–\-]+)\}\s*(.*)$/); if(sm){ src=[]; for(const part of sm[1].split(",")){ const rg=part.trim().match(/^(\d+)\s*[–-]\s*(\d+)$/); if(rg){ for(let n=+rg[1];n<=+rg[2];n++) src.push(n); } else if(/^\d+$/.test(part.trim())) src.push(+part.trim()); } body=sm[2].trim(); }
-    body=body.replace(/\*\*/g,"").replace(/\s+\((?:[^()]*(?:no picture|cycle time|wastes:)[^()]*)\)\s*$/i,"").trim(); const kc=takeCode(body); steps.push({type,quality,caption:kc.body,code:kc.code,src,section:pendSec||""}); pendSec=null; }
-  if(!steps.length) for(const l of loose){ const {type,quality,body}=takeTag(l.replace(/^[-*•]\s+/,"").replace(/\*\*/g,"")); const kc=takeCode(body); if(kc.body) steps.push({type,quality,caption:kc.body,code:kc.code}); }
-  return {title,steps,hasSections}; }
+    body=body.replace(/\*\*/g,"").replace(/\s+\((?:[^()]*(?:no picture|cycle time|wastes:)[^()]*)\)\s*$/i,"").trim(); const kc=takeCode(body); if(kc.links.length) hasLinks=true; steps.push({type,quality,caption:kc.body,code:kc.code,src,section:pendSec||"",links:kc.links}); pendSec=null; }
+  if(!steps.length) for(const l of loose){ const {type,quality,body}=takeTag(l.replace(/^[-*•]\s+/,"").replace(/\*\*/g,"")); const kc=takeCode(body); if(kc.links.length) hasLinks=true; if(kc.body) steps.push({type,quality,caption:kc.body,code:kc.code,links:kc.links}); }
+  return {title,steps,hasSections,hasLinks}; }
 function csvText(){ const q=v=>{ v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
   const head=["Step","Type","Task","Spanish","Cycle Time","Code","Value",...WASTES.map(w=>WASTE_NAMES[w]),"Picture"];
   const rows=D.tasks.map((t,i)=>[i+1,typeTag(t),t.caption,t.caption_es||"",t.cycletime,t.code||"",VALUE_NAMES[valueClass(t)],...WASTES.map(w=>t.wastes[w]?"Yes":""),t.image_title]);
@@ -1048,7 +1059,7 @@ function reviewText(){ const h=D.header, T=D.tasks, L=[];
   L.push("Please review these visual work instructions. Point out missing safety, check or verify steps, unclear or ambiguous wording, steps in the wrong order, and steps that combine two actions. Keep my format when you suggest rewrites: one numbered step per line starting with [Work Content], [Check], [Verify], [Safety] or [Quality], part names and tools in CAPS. Keep any [Code: ...] tag at the end of a step, and suggest one only where you are sure a specific U.S. Coast Guard regulation (33 CFR) or ABYC standard directly governs the step for a pontoon boat with an outboard motor.","");
   L.push("Title: "+(h.udc1||D.name||"")); for(const k of ["udc2","udc4","udc3","udc5","udc6"]) if((h[k]||"").trim()) L.push(h[k].trim()); L.push("");
   T.forEach((t,i)=>{ if(secName(t)) L.push("Section: "+secName(t)); const w=WASTES.filter(x=>t.wastes[x]).map(x=>WASTE_NAMES[x]); const ex=[t.cycletime?"cycle time "+t.cycletime:"", w.length?"wastes: "+w.join(", "):"", (!t.image_id||!D.images[t.image_id])?"no picture":""].filter(Boolean);
-    L.push(`${i+1}. [${typeTag(t)}] ${(t.caption||"").replace(/\s*\n\s*/g," ").trim()}${(t.code||"").trim()?" [Code: "+t.code.trim()+"]":""}${ex.length?"  ("+ex.join("; ")+")":""}`); });
+    L.push(`${i+1}. [${typeTag(t)}] ${(t.caption||"").replace(/\s*\n\s*/g," ").trim()}${linkTags(t)}${(t.code||"").trim()?" [Code: "+t.code.trim()+"]":""}${ex.length?"  ("+ex.join("; ")+")":""}`); });
   return L.join("\n"); }
 const COPILOT_PROMPT=`Write the work instruction steps for: <describe the job>
 
@@ -1059,6 +1070,7 @@ Format rules:
 - Keep each step under 20 words. Put part names and tools in CAPS.
 - Start with a [Safety] step for PPE.
 - If a specific U.S. Coast Guard regulation (33 CFR) or ABYC standard directly governs a step, end that step with it in brackets: [Code: ABYC E-11] or [Code: 33 CFR 183.425]. These are pontoon boats with outboard motors, so only cite codes that apply to outboard-powered pontoon boats (not inboard, sterndrive or diesel rules). Only add a code you are sure applies; never guess or invent one. Most steps have no code.
+- If a step sends the operator to another step (to diagnose a problem, a reference drawing, or where to go if a check fails), end it with a link tag using your step number: [Link: If it fails, go to Step 12] or [Link: Reference drawing: Step 30].
 - If the job has stations or departments, put a line "Section: <name>" on its own line before the first step of each one. Keep numbering the steps straight through.
 - First line: Title: <document title>`;
 const VWI_PROMPT=`Reformat these manufacturing work-instruction steps into clean Visual Work Instruction (VWI) steps. Improve HOW each step is written. Do NOT change the process, the order, or any technical detail.
@@ -1091,6 +1103,7 @@ OUTPUT FORMAT:
 - Put the whole answer in one code block so it copies exactly.
 - One step per line, numbered 1. 2. 3., each starting with its type in brackets: [Work Content], [Check], [Verify], [Safety] or [Quality]. Keep each original step's type, and keep any "+ Quality" inside the brackets (for example [Check + Quality]) - a bundled step keeps "+ Quality" if any merged step had it; for a bundled step use [Verify] or [Safety] if any merged action is a check or safety item, otherwise [Work Content].
 - Right after the type, put in braces the ORIGINAL step number(s) this line came from: {2} for one step, {2,3} for a bundled step. StepSheet reads this to keep each step's photo, then removes it. So a line reads: 1. [Work Content] {2,3} Position PORT RAIL on JIG and CLAMP.
+- Keep any [Link: ... Step {N}] tag at the end of its step, exactly as written. The number in braces is MY original step number; do not renumber it. A bundled step keeps every link from the steps it merged. If a step clearly sends the operator to another step (to diagnose a problem, to a reference drawing, or where to go if a check fails), you may add a link in the same form using my original number: [Link: If it fails, go to Step {12}].
 - Keep any [Code: ...] tag at the end of its step; a bundled step keeps every code from the steps it merged, e.g. [Code: ABYC E-11, 33 CFR 183.425]. Add a [Code: ...] to a step only if you are sure a specific U.S. Coast Guard regulation (33 CFR) or ABYC standard directly governs it for a pontoon boat with an outboard motor (not inboard, sterndrive or diesel rules); never guess or invent one.
 - First line: Title: <document title>
 - After the steps, add a section "## What was improved" listing only real wording and bundling changes.`;
@@ -1124,7 +1137,7 @@ function anDescribe(t){ const v=valueClass(t), su=t.setup.selected&&!t.work.sele
 function analysisSourceText(ctx){ const h=D.header, L=[ANALYSIS_PROMPT,"","---"];
   if((ctx||"").trim()) L.push("About this job (use it for your estimates): "+ctx.trim(),"");
   L.push("Title: "+(h.udc1||D.name||"")); if((h.udc2||"").trim()) L.push(h.udc2.trim()); L.push("");
-  D.tasks.forEach((t,i)=>{ if(secName(t)) L.push("Section: "+secName(t)); L.push(`${i+1}. [${typeTag(t)}] ${(t.caption||"").replace(/\s*\n\s*/g," ").trim()||"(no task text)"}  (current: ${anDescribe(t)})`); });
+  D.tasks.forEach((t,i)=>{ if(secName(t)) L.push("Section: "+secName(t)); L.push(`${i+1}. [${typeTag(t)}] ${(t.caption||"").replace(/\s*\n\s*/g," ").trim()||"(no task text)"}${linkTags(t)}  (current: ${anDescribe(t)})`); });
   return L.join("\n"); }
 // Read Copilot's ANALYSIS lines: "3 | time: 45 | value: VA | activity: Work | by: Labor | wastes: none | why: ..."
 function parseAnalysis(text){ const out=new Map(), wk=Object.fromEntries(Object.entries(WASTE_NAMES).map(([k,v])=>[v.toLowerCase(),k]));
@@ -1255,7 +1268,9 @@ function pasteDialog(){
     d.querySelector("[data-x]").onclick=close;
     d.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{ const r=parseSteps(ta.value); if(!r.steps.length){ toast("No numbered steps found"); return; }
       if(b.dataset.a==="append"){ if(r.title) D.header.udc1=r.title; const start=D.tasks.length===1&&!D.tasks[0].caption&&!D.tasks[0].image_id?0:D.tasks.length; if(start===0) D.tasks=[];
-        r.steps.forEach(s=>{ const t=blankTask(D.default_ppp); t.caption=s.caption; t.tasktype=s.type; t.quality=!!s.quality; t.code=s.code||""; t.section=s.section||""; D.tasks.push(t); }); close(); changed(true); toast(`Added ${r.steps.length} steps`); }
+        ensureUids(); const before=D.tasks.slice(), added=r.steps.map(s=>{ const t=blankTask(D.default_ppp); t.uid=newUid(); t.caption=s.caption; t.tasktype=s.type; t.quality=!!s.quality; t.code=s.code||""; t.section=s.section||""; D.tasks.push(t); return t; });
+        r.steps.forEach((s,k)=>{ added[k].callouts=(s.links||[]).map(l=>({to:(l.orig?before[l.n-1]:added[l.n-1])?.uid,kind:l.kind,note:l.note})).filter(c=>c.to&&c.to!==added[k].uid); });
+        close(); changed(true); toast(`Added ${r.steps.length} steps`); }
       else { close(); reviewPaste(r); } }); });
 }
 // Review & approve each reformatted step before it replaces the current ones. Maps new->old by the
@@ -1285,7 +1300,14 @@ function reviewPaste(r){
     const secOld=si.length?secName(old[si[0]]):"", secNew=r.hasSections?(s.section||""):secOld;
     const changed=now.join(" ")!==(s.caption||"").trim()||!!typeChg||si.length!==1||codeNew!==codeOld||secOld!==secNew;
     const pics=[]; for(const j of si){ const id=old[j].image_id; if(id&&D.images[id]&&!pics.some(q=>q.id===id)) pics.push({j,id}); }
-    return {s,si,now,img,label,typeChg,changed,i,codeOld,codeNew,pics,secOld,secNew}; });
+    const lk=c=>`${c.kind}|${(c.note||"").trim()}|${c.to}`, oldL=[...new Set(si.flatMap(j=>(old[j].callouts||[]).map(lk)))].sort().join(";");
+    const newLinks=r.hasLinks?(s.links||[]).map(l=>({...l,to:l.orig?old[l.n-1]?.uid:"#"+l.n})):null, linkChg=!!newLinks&&newLinks.map(lk).sort().join(";")!==oldL;
+    return {s,si,now,img,label,typeChg,changed:changed||linkChg,i,codeOld,codeNew,pics,secOld,secNew,newLinks,linkChg}; });
+  // where each original step lands in the new list (for showing link numbers before Apply)
+  const newNo=new Map(); rows.forEach(w=>w.si.forEach(j=>{ if(!newNo.has(j)) newNo.set(j,w.i+1); }));
+  const linkPreview=l=>{ const k=CALLOUT_KINDS[l.kind]||CALLOUT_KINDS.see, lab=(l.note||"").trim()||k[0]; let n=null, cap="";
+    if(l.orig){ const j=l.n-1; if(old[j]){ n=newNo.get(j)||j+1; cap=(old[j].caption||""); } } else if(l.n>=1&&l.n<=rows.length){ n=l.n; cap=rows[l.n-1].s.caption||""; }
+    return n?`↪ ${lab} Step ${n}`+(cap?` · ${cap.slice(0,40)}${cap.length>40?"…":""}`:""):`↪ ${lab} (step ${l.n} not found, skipped)`; };
   const html=rows.map(w=>`<div class="revrow">
       <label class="revck"><input type="checkbox" ${w.changed?"checked":""} data-c="${w.i}"> Apply</label>
       <div class="revbody">
@@ -1294,6 +1316,7 @@ function reviewPaste(r){
         ${w.now.length?`<div class="revnow"><span class="rl">Now</span>${esc(w.now.join("   /   "))}</div>`:`<div class="revnow"><span class="rl">Now</span><i class="hint">no original — brand-new step</i></div>`}
         <div class="revnew"><span class="rl">VWI</span>${esc(w.s.caption)}</div>
         ${w.si.length>1?`<div class="revnow"><span class="rl">Analysis</span>${esc(mergeNote(w.si.map(j=>old[j])))}</div>`:""}
+        ${w.newLinks?(w.newLinks.length?`<div class="revnow${w.linkChg?" lchg":""}"><span class="rl">Links</span><span class="lks">${w.newLinks.map(l=>esc(linkPreview(l))).join("<br>")}</span></div>`:w.linkChg?`<div class="revnow lchg"><span class="rl">Links</span><i>links removed</i></div>`:""):""}
         ${w.codeOld||w.codeNew?`<div class="revnow"><span class="rl">Code</span>${w.codeOld===w.codeNew?esc(w.codeNew):`${w.codeOld?`<s>${esc(w.codeOld)}</s> &rarr; `:""}<b>${esc(w.codeNew)||"<i>removed</i>"}</b>`}</div>`:""}
       </div>
       ${w.pics.length>1?`<div class="revpics" role="group" aria-label="Photos for new step ${w.i+1}">${w.pics.map((q,k)=>`<div class="revpic">
@@ -1324,7 +1347,7 @@ function reviewPaste(r){
       for(const [i,c] of combine){ if(!d.querySelector(`[data-c="${i}"]`)?.checked) continue;
         try{ built.set(i,await combinePhotos(old.find(o=>o.image_id===c.mainId),c.ins)); }catch(e){ toast("Couldn't combine the photos for new step "+(i+1)+": "+e.message,5000); } }
       if(r.title) D.header.udc1=r.title;
-      const on=new Set([...d.querySelectorAll("[data-c]:checked")].map(c=>+c.dataset.c)), seen=new Set(), next=[];
+      const on=new Set([...d.querySelectorAll("[data-c]:checked")].map(c=>+c.dataset.c)), seen=new Set(), next=[], rowUid=[];
       rows.forEach(w=>{ w.si.forEach(j=>seen.add(j));
         if(on.has(w.i)){ const t=blankTask(D.default_ppp); t.caption=w.s.caption; t.tasktype=w.s.type; t.quality=w.s.type!=="Quality"&&(!!w.s.quality||w.si.some(j=>isQ(old[j]))); const o=w.si.length?old[w.si[0]]:null;
           if(o){ if(o.extra) t.extra=o.extra; if(o.markup) t.markup=JSON.parse(JSON.stringify(o.markup)); t.image_id=o.image_id; t.image_title=o.image_title; t.image_path=o.image_path; t.pics_per_page=o.pics_per_page; t.font_size=o.font_size; if(!r.hasSections&&secName(o)) t.section=o.section; }
@@ -1333,10 +1356,12 @@ function reviewPaste(r){
           if(o){ t.uid=o.uid; const cs=[]; for(const j of w.si) for(const c of old[j].callouts||[]) if(!cs.some(x=>x.to===c.to&&x.kind===c.kind)) cs.push({...c}); t.callouts=cs;
 }
           const cb=built.get(w.i); if(cb){ const m=old.find(q=>q.image_id===combine.get(w.i).mainId); t.image_id=cb.image_id; t.image_title=m.image_title; t.image_path=m.image_path; if(cb.markup) t.markup=cb.markup; else delete t.markup; }
-          t.code=w.codeNew; next.push(t); }
-        else w.si.forEach(j=>next.push(old[j])); });
+          t.code=w.codeNew; if(!t.uid) t.uid=newUid(); rowUid[w.i]=t.uid; if(r.hasLinks) t._links=w.s.links||[]; next.push(t); }
+        else { w.si.forEach(j=>next.push(old[j])); rowUid[w.i]=w.si.length?old[w.si[0]].uid:null; } });
       old.forEach((o,j)=>{ if(!seen.has(j)) next.push(o); });  // never silently drop an original
       // a bundled step answers for every step it merged, so callouts pointing at the others now point at it
+      // links from the pasted text: {7} = the step that was number 7, a bare 7 = new step 7 of the answer
+      for(const t of next) if(t._links){ t.callouts=t._links.map(l=>({to:l.orig?old[l.n-1]?.uid:rowUid[l.n-1],kind:l.kind,note:l.note})).filter(c=>c.to&&c.to!==t.uid); delete t._links; }
       const remap=new Map(); rows.forEach(w=>{ if(on.has(w.i)&&w.si.length>1) w.si.slice(1).forEach(j=>remap.set(old[j].uid,old[w.si[0]].uid)); });
       if(remap.size) for(const q of next) for(const c of q.callouts||[]) if(remap.has(c.to)) c.to=remap.get(c.to);
       D.tasks=next.length?next:old; close(); changed(true); toast(`Applied ${on.size} of ${r.steps.length} changes`); };
