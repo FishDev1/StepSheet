@@ -247,6 +247,17 @@ h3{margin:2px 0 10px;font-size:14px}
 @media (pointer:coarse){ .tabs .tab-adv,.tb .adv{display:none} .tb .sep{display:none} }
 /* ---- Steps as cards ---- */
 .cards{display:grid;gap:10px}
+.linkbtn{cursor:pointer;border-radius:999px;background:var(--panel);border:1px solid var(--line);padding:6px 14px;color:var(--ink);font:inherit} .calls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.callout{display:inline-flex;align-items:center;border-radius:999px;background:#fff4d6;border:1px solid #e8b931;color:#6b4c00;font-size:12.5px;font-weight:600}
+.callout .cgo{background:none;border:0;color:inherit;font:inherit;padding:4px 4px 4px 10px;cursor:pointer} .callout .cx{background:none;border:0;color:inherit;opacity:.6;font-size:15px;padding:2px 8px 2px 4px;cursor:pointer}
+.callout.broken{background:#fde8e8;border-color:#e57373;color:#8a1c1c} .callout.broken span{padding:4px 4px 4px 10px}
+.calledby{font-size:12px;color:var(--muted)} .calledby .cgo{background:none;border:0;padding:0;color:var(--accent,#2f6fd8);font:inherit;text-decoration:underline;cursor:pointer}
+.scard.flash{animation:flash 1.4s ease} @keyframes flash{0%,40%{box-shadow:0 0 0 4px #e8b931}100%{box-shadow:none}}
+.lklist{max-height:min(42vh,380px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+.lkrow{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 10px;font:inherit;color:inherit;cursor:pointer}
+.lkrow:hover{background:var(--panel2)} .lkrow.on{background:rgba(47,123,224,.14);outline:2px solid #2f7be0;outline-offset:-2px} .lkn{font-weight:700;min-width:2.2em} .lkt{flex:1}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root:not([data-theme="light"]) .callout.broken{background:#3a1515;color:#ffb3b3} }
+:root[data-theme="dark"] .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root[data-theme="dark"] .callout.broken{background:#3a1515;color:#ffb3b3}
 .secbar{display:flex;align-items:center;gap:10px;margin:14px 0 -2px;padding:8px 12px;border-radius:10px;background:var(--bar);color:var(--bar-ink)}
 .secbar .seclbl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75;white-space:nowrap}
 .secbar .secin{flex:1;min-width:0;font:700 15px var(--font);color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 8px}

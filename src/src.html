@@ -236,6 +236,17 @@ h3{margin:2px 0 10px;font-size:14px}
 @media (pointer:coarse){ .tabs .tab-adv,.tb .adv{display:none} .tb .sep{display:none} }
 /* ---- Steps as cards ---- */
 .cards{display:grid;gap:10px}
+.linkbtn{cursor:pointer;border-radius:999px;background:var(--panel);border:1px solid var(--line);padding:6px 14px;color:var(--ink);font:inherit} .calls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.callout{display:inline-flex;align-items:center;border-radius:999px;background:#fff4d6;border:1px solid #e8b931;color:#6b4c00;font-size:12.5px;font-weight:600}
+.callout .cgo{background:none;border:0;color:inherit;font:inherit;padding:4px 4px 4px 10px;cursor:pointer} .callout .cx{background:none;border:0;color:inherit;opacity:.6;font-size:15px;padding:2px 8px 2px 4px;cursor:pointer}
+.callout.broken{background:#fde8e8;border-color:#e57373;color:#8a1c1c} .callout.broken span{padding:4px 4px 4px 10px}
+.calledby{font-size:12px;color:var(--muted)} .calledby .cgo{background:none;border:0;padding:0;color:var(--accent,#2f6fd8);font:inherit;text-decoration:underline;cursor:pointer}
+.scard.flash{animation:flash 1.4s ease} @keyframes flash{0%,40%{box-shadow:0 0 0 4px #e8b931}100%{box-shadow:none}}
+.lklist{max-height:min(42vh,380px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+.lkrow{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 10px;font:inherit;color:inherit;cursor:pointer}
+.lkrow:hover{background:var(--panel2)} .lkrow.on{background:rgba(47,123,224,.14);outline:2px solid #2f7be0;outline-offset:-2px} .lkn{font-weight:700;min-width:2.2em} .lkt{flex:1}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root:not([data-theme="light"]) .callout.broken{background:#3a1515;color:#ffb3b3} }
+:root[data-theme="dark"] .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root[data-theme="dark"] .callout.broken{background:#3a1515;color:#ffb3b3}
 .secbar{display:flex;align-items:center;gap:10px;margin:14px 0 -2px;padding:8px 12px;border-radius:10px;background:var(--bar);color:var(--bar-ink)}
 .secbar .seclbl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75;white-space:nowrap}
 .secbar .secin{flex:1;min-width:0;font:700 15px var(--font);color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 8px}
@@ -501,6 +512,17 @@ function bytesToB64(bytes){ let s=""; const CH=0x8000; for(let i=0;i<bytes.lengt
 function latin1(str){ const a=new Uint8Array(str.length); for(let i=0;i<str.length;i++){ const c=str.charCodeAt(i); a[i]=c<256?c:63; } return a; }
 
 /* ===================================================================== document model */
+// ---- Step callouts: a step can point at another step ("If it fails, go to Step 32"). Links follow a step's
+// permanent id, so the number updates by itself when steps move, and Review & replace keeps ids.
+const CALLOUT_KINDS={goto:["Go to","Ir al"],see:["See","Ver"],fail:["If it fails, go to","Si falla, ir al"],diag:["To diagnose, see","Para diagnosticar, ver"],drawing:["Reference drawing:","Plano de referencia:"]};
+const newUid=()=>Math.random().toString(36).slice(2,10);
+function ensureUids(){ const seen=new Set(); for(const t of D.tasks){ if(!t.uid||seen.has(t.uid)) t.uid=newUid(); seen.add(t.uid); if(!Array.isArray(t.callouts)) t.callouts=[]; } }
+const stepIndexOf=uid=>D.tasks.findIndex(t=>t.uid===uid);
+function calloutTextIn(d,c,lang){ const i=d.tasks.findIndex(t=>t.uid===c.to), k=CALLOUT_KINDS[c.kind]||CALLOUT_KINDS.see, lab=(c.note||"").trim()||k[lang==="es"?1:0];
+  return i<0?null:`${lab} ${lang==="es"?"paso":"Step"} ${i+1}`; }
+function calloutText(c,lang){ const i=stepIndexOf(c.to), k=CALLOUT_KINDS[c.kind]||CALLOUT_KINDS.see, lab=(c.note||"").trim()||k[lang==="es"?1:0];
+  return i<0?null:`${lab} ${lang==="es"?"paso":"Step"} ${i+1}`; }
+const calledBy=uid=>D.tasks.map((t,i)=>(t.callouts||[]).some(c=>c.to===uid)?i:-1).filter(i=>i>=0);
 function blankTask(ppp){ return {caption:"",caption_es:"",caption_es_src:"",code:"",tasktype:"Work Content",quality:false,pics_per_page:ppp||"4 Picture Landscape",cycletime:"",image_id:"",image_title:"",image_path:"",font_size:"12",
   wastes:Object.fromEntries(WASTES.map(w=>[w,false])),setup:{selected:false,machine:false,labor:false},work:{selected:true,machine:false,labor:false},value_added:false,non_value_added:true,tqc:false}; }
 function blankDoc(){ const d={name:"untitled.soe",url:"",version:"4.0",header:Object.fromEntries(Object.keys(HEADER_LABELS).map(k=>[k,""])),advanced:true,borders:true,shapes:true,template:"Standard",soe_title:true,
@@ -513,7 +535,7 @@ const KNOWN_SOE=(()=>{ const S=a=>new Set(a); const lr=["selected","machine","la
   return { roots:S(["mainroot","imageroot"]), mainroot:S(["version","FileInfo","FileProperties","isDirty","FileData"]), FileInfo:S(["name","url"]),
     FileProperties:S([...Object.keys(HEADER_LABELS),...Object.keys(HEADER_LABELS).map(k=>k+"_es"),"Advanced","Borders","Shapes","Template","SOETitle","Encrypt","password",...SECURITY_FLAGS,"Font","DefaultPPP","logo"]),
     logo:S(["imagepath","imageid"]), FileData:S(["Task"]),
-    Task:S(["VmsInfo","Analysis","cycletime","tasktype","PicsPerPage","caption","customtype","quality","caption_es","caption_es_src","code","markup","section"]),
+    Task:S(["VmsInfo","Analysis","cycletime","tasktype","PicsPerPage","caption","customtype","quality","caption_es","caption_es_src","code","markup","section","uid","callouts"]),
     VmsInfo:S(["imagetitle","imagepath","imageid","FontSize"]), Analysis:S(["Muda","Setup","Work","ValueAdded","NonValueAdded","TQC"]),
     Muda:S(WASTES), Setup:S(lr), Work:S(lr) }; })();
 function parseSoe(text){
@@ -554,7 +576,8 @@ function parseSoe(text){
       image_id:g(t,"VmsInfo/imageid"),image_title:g(t,"VmsInfo/imagetitle"),image_path:g(t,"VmsInfo/imagepath"),font_size:g(t,"VmsInfo/FontSize","12")});
     task.quality=isT(g(t,"quality","false")); const ct=g(t,"customtype").trim(); if(CUSTOM_TYPES[ct]) task.tasktype=ct;
     if(!TASK_TYPES.includes(task.tasktype)) task.tasktype="Work Content";
-    task.caption_es=g(t,"caption_es"); task.caption_es_src=g(t,"caption_es_src"); task.code=g(t,"code"); task.section=g(t,"section");
+    task.caption_es=g(t,"caption_es"); task.caption_es_src=g(t,"caption_es_src"); task.code=g(t,"code"); task.section=g(t,"section"); task.uid=g(t,"uid");
+      try{ const cj=g(t,"callouts"); task.callouts=cj?JSON.parse(cj).filter(c=>c&&c.to):[]; }catch(e){ task.callouts=[]; }
     { const mj=g(t,"markup"); if(mj){ try{ const m=JSON.parse(mj); if(m&&m.orig&&Array.isArray(m.items)) task.markup=m; }catch(e){} } }
     { const e={}; keep(t,"Task",e); keep(kid(t,"VmsInfo"),"VmsInfo",e); keep(a,"Analysis",e); keep(kid(a,"Muda"),"Muda",e); keep(kid(a,"Setup"),"Setup",e); keep(kid(a,"Work"),"Work",e); if(Object.keys(e).length) task.extra=e; }
     if(a){ task.wastes=Object.fromEntries(WASTES.map(w=>[w,isT(g(a,"Muda/"+w,"false"))]));
@@ -584,7 +607,7 @@ function serializeSoe(d){
     o.push(X(t.extra,"Setup"),"</Setup><Work>"); for(const k of ["selected","machine","labor"]) o.push(ck(k,b(t.work[k])));
     o.push(X(t.extra,"Work"),"</Work>",ck("ValueAdded",b(t.value_added)),ck("NonValueAdded",b(t.non_value_added)),ck("TQC",b(t.tqc)),X(t.extra,"Analysis"),"</Analysis>",
       cd("cycletime",t.cycletime),ck("tasktype",CUSTOM_TYPES[t.tasktype]||t.tasktype),ck("PicsPerPage",t.pics_per_page),ck("caption",t.caption),
-      CUSTOM_TYPES[t.tasktype]?ck("customtype",t.tasktype):"",isQ(t)?ck("quality","true"):"",(t.caption_es||"").trim()?ck("caption_es",t.caption_es)+ck("caption_es_src",t.caption_es_src||""):"",(t.code||"").trim()?ck("code",t.code.trim()):"",(t.section||"").trim()?ck("section",t.section.trim()):"",t.markup&&t.markup.orig&&d.images[t.markup.orig]?ck("markup",JSON.stringify(t.markup)):"",X(t.extra,"Task"),"</Task>");
+      CUSTOM_TYPES[t.tasktype]?ck("customtype",t.tasktype):"",isQ(t)?ck("quality","true"):"",(t.caption_es||"").trim()?ck("caption_es",t.caption_es)+ck("caption_es_src",t.caption_es_src||""):"",(t.code||"").trim()?ck("code",t.code.trim()):"",(t.section||"").trim()?ck("section",t.section.trim()):"",t.uid&&d.tasks.some(q=>(q.callouts||[]).some(c=>c.to===t.uid))?ck("uid",t.uid):"",(t.callouts||[]).length?ck("callouts",JSON.stringify(t.callouts.map(c=>({to:c.to,kind:c.kind||"see",note:c.note||""})))):"",t.markup&&t.markup.orig&&d.images[t.markup.orig]?ck("markup",JSON.stringify(t.markup)):"",X(t.extra,"Task"),"</Task>");
   }
   o.push(X(d.extra,"FileData"),"</FileData>",X(d.extra,"mainroot"),"</mainroot><imageroot><images>");
   const used=new Set(d.tasks.map(t=>t.image_id).filter(Boolean)); if(d.logo_id) used.add(d.logo_id);
@@ -655,7 +678,8 @@ const mix=(rgb,a)=>rgb.map(c=>1-(1-c)*a);
 
 class PDF{
   constructor(){ this.pages=[]; this.images=[]; this.imgIndex=new Map(); }
-  addPage(w,h){ this.p={w,h,ops:[]}; this.pages.push(this.p); }
+  addPage(w,h){ this.p={w,h,ops:[],links:[]}; this.pages.push(this.p); }
+  link(x,y,w,h,page){ this.p.links.push({x,y,w,h,page}); }   // tap area that jumps to another page (1-based)
   o(s){ this.p.ops.push(s); }
   fill(rgb){ this.o(`${rgb.map(n2).join(" ")} rg`); } stroke(rgb){ this.o(`${rgb.map(n2).join(" ")} RG`); } lw(w){ this.o(`${n2(w)} w`); }
   rect(x,y,w,h,mode="S"){ this.o(`${n2(x)} ${n2(y)} ${n2(w)} ${n2(h)} re ${mode}`); }
@@ -678,8 +702,10 @@ class PDF{
     const imgIds=this.images.map(im=>{ const cs=im.c===1?"/DeviceGray":im.c===4?"/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]":"/DeviceRGB";
       return obj({head:`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace ${cs} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`,bytes:im.bytes,tail:"\nendstream"}); });
     const res=obj(`<< /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R /F3 ${f3} 0 R >> /XObject << ${imgIds.map((id,i)=>`/Im${i} ${id} 0 R`).join(" ")} >> >>`);
-    const kids=this.pages.map(p=>{ const c=latin1(p.ops.join("\n")); const cid=obj({head:`<< /Length ${c.length} >>\nstream\n`,bytes:c,tail:"\nendstream"});
-      return obj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(p.w)} ${n2(p.h)}] /Resources ${res} 0 R /Contents ${cid} 0 R >>`); });
+    const cids=this.pages.map(p=>{ const c=latin1(p.ops.join("\n")); return obj({head:`<< /Length ${c.length} >>\nstream\n`,bytes:c,tail:"\nendstream"}); });
+    const kids=this.pages.map(()=>obj(null));
+    this.pages.forEach((p,k)=>{ const an=p.links.filter(l=>l.page>=1&&l.page<=kids.length).map(l=>obj(`<< /Type /Annot /Subtype /Link /Rect [${n2(l.x)} ${n2(l.y)} ${n2(l.x+l.w)} ${n2(l.y+l.h)}] /Border [0 0 0] /Dest [${kids[l.page-1]} 0 R /Fit] >>`));
+      objs[kids[k]-1]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(p.w)} ${n2(p.h)}] /Resources ${res} 0 R /Contents ${cids[k]} 0 R${an.length?` /Annots [${an.map(a=>a+" 0 R").join(" ")}]`:""} >>`; });
     objs[0]="<< /Type /Catalog /Pages 2 0 R >>";
     objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
     const pstr=s=>"("+[...tidy(s)].map(ch=>{ const c=ch.charCodeAt(0); return c===40||c===41||c===92?"\\"+ch:c>=32&&c<127?ch:c<256?"\\"+c.toString(8).padStart(3,"0"):"?"; }).join("")+")";
@@ -758,6 +784,7 @@ function today(){ const t=new Date(); return `${t.getMonth()+1}/${t.getDate()}/$
 async function buildInstructions(d,pdfName,progress,lang){
   const P=new PDF(); const logo=await pdfImage(d.logo_id); const pages=groupPages(d.tasks); if(!pages.length) pages.push(["4 Picture Landscape",[]]);
   const dateText=ST.add_date?today():""; let done=0;
+  const pageOf=[]; pages.forEach(([,ix],k)=>ix.forEach(i=>pageOf[i]=k+1));
   for(let pno=1;pno<=pages.length;pno++){
     const [layout,idxs,sub]=pages[pno-1]; const [cols,rows,orient]=LAYOUTS[layout]; const W=orient==="L"?792:612, H=orient==="L"?612:792;
     P.addPage(W,H); const bodyTop=pdfHeader(P,d,W,H,logo,lang,sub)-7, bodyBot=30, gap=7, x0=10, x1=W-10;
@@ -781,6 +808,13 @@ async function buildInstructions(d,pdfName,progress,lang){
       const rc=(t.code||"").trim(); let stripH=0;   // USCG / ABYC reference: a thin strip along the bottom, only when set
       if(rc){ stripH=dense?9:10.5; let fs=dense?6:7; while(tw(rc,"reg",fs)>iw-8&&fs>4.5) fs-=0.5;
         P.stroke(BLACK); P.lw(0.5); P.line(ix,iy+stripH,ix+iw,iy+stripH); P.fill(BLACK); P.text(ix+iw-4,iy+(stripH-fs*.72)/2,rc,"reg",fs,"right"); }
+      // Callouts to other steps: yellow tags above the code strip; each one is a link to that step's page
+      const cos=(t.callouts||[]).map(c=>{ const tx=calloutTextIn(d,c,lang); return tx&&{tx,pg:pageOf[d.tasks.findIndex(q=>q.uid===c.to)]}; }).filter(Boolean).slice(0,3);
+      if(cos.length){ const fs=dense?7.5:9, hh=fs+6; let cy=iy+stripH+3;
+        for(const c of cos.slice().reverse()){ let f=fs; const label="\u00BB "+c.tx; while(tw(label,"bold",f)>iw-16&&f>4.5) f-=0.5; const w=tw(label,"bold",f)+10, cx=ix+4;
+          P.fill([1,0.957,0.839]); P.stroke([0.91,0.725,0.192]); P.lw(0.7); P.rect(cx,cy,w,hh,"B"); P.fill([0.42,0.3,0]); P.text(cx+5,cy+(hh-f*.72)/2,label,"bold",f);
+          if(c.pg) P.link(cx,cy,w,hh,c.pg); cy+=hh+2; }
+        stripH=cy-iy-1; }
       const img=await pdfImage(t.image_id);
       if(img){ const ax=ix+2, ay=iy+2+stripH, aw=iw-4, ah=ih-topH-4-stripH, s=Math.min(aw/img.w,ah/img.h); P.image(img,ax+(aw-img.w*s)/2,ay+(ah-img.h*s)/2,img.w*s,img.h*s); }
       progress&&progress(++done,d.tasks.length);
@@ -1284,10 +1318,15 @@ function reviewPaste(r){
         if(on.has(w.i)){ const t=blankTask(D.default_ppp); t.caption=w.s.caption; t.tasktype=w.s.type; t.quality=w.s.type!=="Quality"&&(!!w.s.quality||w.si.some(j=>isQ(old[j]))); const o=w.si.length?old[w.si[0]]:null;
           if(o){ if(o.extra) t.extra=o.extra; if(o.markup) t.markup=JSON.parse(JSON.stringify(o.markup)); t.image_id=o.image_id; t.image_title=o.image_title; t.image_path=o.image_path; t.pics_per_page=o.pics_per_page; t.font_size=o.font_size; if(secName(o)) t.section=o.section; }
           mergeAnalysis(w.si.map(j=>old[j]),t);
+          if(o){ t.uid=o.uid; const cs=[]; for(const j of w.si) for(const c of old[j].callouts||[]) if(!cs.some(x=>x.to===c.to&&x.kind===c.kind)) cs.push({...c}); t.callouts=cs;
+}
           const cb=built.get(w.i); if(cb){ const m=old.find(q=>q.image_id===combine.get(w.i).mainId); t.image_id=cb.image_id; t.image_title=m.image_title; t.image_path=m.image_path; if(cb.markup) t.markup=cb.markup; else delete t.markup; }
           t.code=w.codeNew; next.push(t); }
         else w.si.forEach(j=>next.push(old[j])); });
       old.forEach((o,j)=>{ if(!seen.has(j)) next.push(o); });  // never silently drop an original
+      // a bundled step answers for every step it merged, so callouts pointing at the others now point at it
+      const remap=new Map(); rows.forEach(w=>{ if(on.has(w.i)&&w.si.length>1) w.si.slice(1).forEach(j=>remap.set(old[j].uid,old[w.si[0]].uid)); });
+      if(remap.size) for(const q of next) for(const c of q.callouts||[]) if(remap.has(c.to)) c.to=remap.get(c.to);
       D.tasks=next.length?next:old; close(); changed(true); toast(`Applied ${on.size} of ${r.steps.length} changes`); };
   });
 }
@@ -1320,7 +1359,7 @@ function renderHeader(){
     (lastDraft?`<span title="If this page is reloaded or closed, it reopens with this work.">Kept in this browser ${new Date(lastDraft).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</span>`:"");
 }
 function render(){
-  sweepPreviews();
+  sweepPreviews(); ensureUids();
   if(!["vi","an","es","review","opt"].includes(tab)) tab="vi";
   if(coarsePointer()&&(tab==="an"||tab==="es")) tab="vi";
   document.querySelectorAll("#tabs button").forEach(b=>{ const on=b.dataset.tab===tab; b.classList.toggle("on",on); on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"); });
@@ -1359,9 +1398,35 @@ function renderVI(){
         <label class="pill-lbl"><span class="tl">Text</span> <select class="pill" id="fs${i}" data-f="font_size" data-i="${i}" aria-label="Text size for step ${i+1}">${[8,9,10,11,12,13,14].map(x=>`<option value="${x}" ${String(x)===String(t.font_size)?"selected":""}>${x} pt</option>`).join("")}</select></label>
         <label class="pill-lbl time-lbl"><span class="tl">Time</span> <input class="pill code time" id="tm${i}" data-f="cycletime" data-i="${i}" value="${esc(t.cycletime||"")}" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="Time" aria-label="Time for step ${i+1}" title="Time this step takes. It's the same number as Cycle time on the Analysis tab, and it prints in the step's corner box."></label>
         ${ST.show_code_box||(t.code||"").trim()?`<label class="pill-lbl code-lbl"><span class="tl">Code</span> <input class="pill code" id="rc${i}" data-f="code" data-i="${i}" value="${esc(t.code||"")}" maxlength="40" spellcheck="false" autocomplete="off" placeholder="USCG / ABYC" aria-label="USCG or ABYC code for step ${i+1}" title="Coast Guard or ABYC reference. It prints in a thin strip along the bottom of the step in the PDF."></label>`:""}
+        <button type="button" class="pill linkbtn" data-link="${i}" title="Call out another step from this one. The step number updates by itself when steps move.">↪ Link step</button>
         ${t.image_title?`<span class="imgname" title="${esc(t.image_path||t.image_title)}">${esc(t.image_title)}</span>`:""}
-      </div></div>
+      </div>${calloutRow(t,i)}</div>
   </article>`; }).join("")}<button class="addcard rowtool" data-act="add">＋ Add step</button></div>`; }
+function calloutRow(t,i){ const by=calledBy(t.uid), cs=t.callouts||[]; if(!cs.length&&!by.length) return "";
+  return `<div class="calls">${cs.map((c,k)=>{ const txt=calloutText(c), j=stepIndexOf(c.to);
+      return txt?`<span class="callout"><button type="button" class="cgo" data-goto="${j}" title="Go to step ${j+1}">↪ ${esc(txt)}</button><button type="button" class="cx" data-unlink="${i}" data-k="${k}" aria-label="Remove callout ${esc(txt)}">×</button></span>`
+        :`<span class="callout broken"><span>↪ Linked step was deleted</span><button type="button" class="cx" data-unlink="${i}" data-k="${k}" aria-label="Remove broken callout">×</button></span>`; }).join("")}
+    ${by.length?`<span class="calledby">↩ Called out from ${by.map(j=>`<button type="button" class="cgo" data-goto="${j}">step ${j+1}</button>`).join(", ")}</span>`:""}</div>`; }
+function jumpToStep(j){ if(j<0||j>=D.tasks.length) return; sel=new Set([j]); lastClick=j; render(); const el=document.querySelector(`.scard[data-row="${j}"]`);
+  if(el){ el.scrollIntoView({block:"center",behavior:"smooth"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),1400); } }
+function linkDialog(i){ const t=D.tasks[i]; let pick=-1;
+  const list=D.tasks.map((q,j)=>j===i?"":`<button type="button" class="lkrow" data-j="${j}"><span class="lkn">${j+1}</span><span class="lkt">${esc((q.caption||"").replace(/\s+/g," ").slice(0,110))||"<i>(no task text)</i>"}</span><span class="hint">${esc(q.tasktype)}</span></button>`).join("");
+  modal(`<h2>Link step ${i+1} to another step</h2><p class="hint">The callout shows on step ${i+1} and on the PDF, and taps through to the other step. Its number updates by itself if steps move.</p>
+    <div class="fr"><label for="lkKind">Wording</label><select class="s" id="lkKind">${Object.entries(CALLOUT_KINDS).map(([k,v])=>`<option value="${k}">${esc(v[0])} Step …</option>`).join("")}<option value="custom">My own wording…</option></select></div>
+    <div class="fr" id="lkNoteRow" hidden><label for="lkNote">Wording</label><input class="f" id="lkNote" maxlength="60" placeholder="e.g. If pressure drops, go to" autocomplete="off"></div>
+    <input class="f" id="lkFind" placeholder="Find a step by number or words" autocomplete="off" style="width:100%;box-sizing:border-box;margin:6px 0">
+    <div class="lklist">${list}</div>
+    <p class="hint" id="lkPrev">Pick the step to call out.</p>
+    <div class="acts"><button class="lbtn" data-x>Cancel</button><button class="lbtn primary" data-ok disabled>Add callout</button></div>`,
+  (d,close)=>{ const kind=d.querySelector("#lkKind"), note=d.querySelector("#lkNote"), ok=d.querySelector("[data-ok]"), pv=d.querySelector("#lkPrev");
+    const text=()=>{ const k=kind.value; return (k==="custom"?(note.value.trim()||"See"):CALLOUT_KINDS[k][0])+" Step "+(pick+1); };
+    const upd=()=>{ d.querySelector("#lkNoteRow").hidden=kind.value!=="custom"; ok.disabled=pick<0; pv.textContent=pick<0?"Pick the step to call out.":"Step "+(i+1)+" will show: ↪ "+text(); };
+    kind.onchange=upd; note.oninput=upd;
+    d.querySelectorAll(".lkrow").forEach(b=>b.onclick=()=>{ d.querySelectorAll(".lkrow.on").forEach(x=>x.classList.remove("on")); b.classList.add("on"); pick=+b.dataset.j; upd(); });
+    d.querySelector("#lkFind").oninput=e=>{ const q=e.target.value.trim().toLowerCase(); d.querySelectorAll(".lkrow").forEach(b=>{ const j=+b.dataset.j; b.hidden=!!q&&!(String(j+1)===q||b.textContent.toLowerCase().includes(q)); }); };
+    d.querySelector("[data-x]").onclick=close;
+    ok.onclick=()=>{ if(pick<0) return; const k=kind.value; ensureUids(); t.callouts=t.callouts||[]; t.callouts.push({to:D.tasks[pick].uid,kind:k==="custom"?"see":k,note:k==="custom"?note.value.trim():""}); close(); changed(true); toast("Callout added to step "+(i+1)); };
+    setTimeout(()=>d.querySelector("#lkFind").focus(),30); upd(); }); }
 /* ---- Analysis: cycle time, value, activity and wastes on one screen ---- */
 function anTotals(){ let tot=0,va=0,tq=0; D.tasks.forEach(t=>{ const c=num(t.cycletime); tot+=c; if(t.value_added) va+=c; else if(t.tqc) tq+=c; }); return {tot,va,tq,nva:tot-va-tq}; }
 const pct=(a,b)=>b?Math.round(a/b*100)+"%":"";
@@ -1524,6 +1589,9 @@ document.addEventListener("click",e=>{
   const uw=e.target.closest("[data-unwaste]"); if(uw){ const i=+uw.dataset.unwaste; D.tasks[i].wastes[uw.dataset.w]=false; changed(true); setTimeout(()=>{ const b=$(`[data-wastemenu="${i}"]`); b&&b.focus(); },0); return; }
   const n=e.target.closest("[data-sel]");
   if(n){ const i=+n.dataset.sel; if(e.shiftKey){ sel=new Set(); for(let k=Math.min(lastClick,i);k<=Math.max(lastClick,i);k++) sel.add(k); } else if(e.ctrlKey||e.metaKey){ sel.has(i)?sel.delete(i):sel.add(i); if(!sel.size) sel.add(i); } else sel=new Set([i]); lastClick=i; markSel(); return; }
+  const lk=e.target.closest("[data-link]"); if(lk){ e.stopPropagation(); linkDialog(+lk.dataset.link); return; }
+  const ul=e.target.closest("[data-unlink]"); if(ul){ e.stopPropagation(); const t=D.tasks[+ul.dataset.unlink]; t.callouts.splice(+ul.dataset.k,1); changed(true); return; }
+  const gt=e.target.closest("[data-goto]"); if(gt){ e.stopPropagation(); jumpToStep(+gt.dataset.goto); return; }
   const sx=e.target.closest("[data-secrm]"); if(sx){ e.stopPropagation(); const t=D.tasks[+sx.dataset.secrm]; t.section=""; delete t._secNew; changed(true); return; }
   const rm=e.target.closest("[data-rmimg]"); if(rm){ e.stopPropagation(); const t=D.tasks[+rm.dataset.rmimg]; t.image_id=t.image_title=t.image_path=""; delete t.markup; changed(true); return; }
   const mo=e.target.closest("[data-mkopen]"); if(mo){ e.stopPropagation(); markupOpen(+mo.dataset.mkopen); return; }
@@ -1965,7 +2033,7 @@ async function act(a,btn){ const T=D.tasks;
     case "insert": { const i=sorted()[0]??0; T.splice(i,0,blankTask(D.default_ppp)); sel=new Set([i]); changed(true); break; }
     case "section": { const ix=sorted(); if(!ix.length) return; const i=ix[0], t=T[i]; if(!secName(t)){ t._secNew=true; render(); }
       const inp=$("#sec"+i); if(inp){ inp.focus(); inp.select(); inp.scrollIntoView({block:"center",behavior:"smooth"}); } break; }
-    case "dup": { const ix=sorted(); const cp=ix.map(i=>{ const c=JSON.parse(JSON.stringify(T[i])); c.section=""; delete c._secNew; return c; }); const at=ix[ix.length-1]+1; T.splice(at,0,...cp); sel=new Set(cp.map((_,k)=>at+k)); changed(true); break; }
+    case "dup": { const ix=sorted(); const cp=ix.map(i=>{ const c=JSON.parse(JSON.stringify(T[i])); c.section=""; delete c._secNew; c.uid=newUid(); return c; }); const at=ix[ix.length-1]+1; T.splice(at,0,...cp); sel=new Set(cp.map((_,k)=>at+k)); changed(true); break; }
     case "del": { const ix=sorted(); if(!ix.length) return; const removed=ix.map(i=>[i,T[i]]); ix.slice().reverse().forEach(i=>T.splice(i,1)); sel=new Set([Math.max(0,Math.min(ix[0],T.length-1))]); changed(true);
       undoDel=removed; undoAn=null; toastUndo(`Deleted ${removed.length} step${removed.length>1?"s":""}`); break; }
     case "undo": if(undoAn){ const u=undoAn; undoAn=null; u.forEach((j,i)=>{ const t=D.tasks[i]; if(!t) return; const o=JSON.parse(j); t.cycletime=o.c; [t.value_added,t.non_value_added,t.tqc]=o.v; t.setup=o.s; t.work=o.w; t.wastes=o.x; }); changed(true); toast("Analysis put back"); break; }
