@@ -258,6 +258,8 @@ h3{margin:2px 0 10px;font-size:14px}
 .lkrow:hover{background:var(--panel2)} .lkrow.on{background:rgba(47,123,224,.14);outline:2px solid #2f7be0;outline-offset:-2px} .lkn{font-weight:700;min-width:2.2em} .lkt{flex:1}
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root:not([data-theme="light"]) .callout.broken{background:#3a1515;color:#ffb3b3} }
 :root[data-theme="dark"] .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root[data-theme="dark"] .callout.broken{background:#3a1515;color:#ffb3b3}
+.cpsteps{margin:8px 0 10px;padding-left:22px;line-height:1.5} .cpsteps li{margin:3px 0}
+.cpshow summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin:4px 0} .cpshow textarea{margin-top:6px}
 .revnow.lchg{background:rgba(232,185,49,.18);border-radius:6px} .revnow .lks{display:inline-block;vertical-align:top}
 .revsec{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:6px;background:var(--bar);color:var(--bar-ink);font-weight:700;font-size:12px} .revsec.chg{outline:2px solid #e8b931}
 .secbar{display:flex;align-items:center;gap:10px;margin:14px 0 -2px;padding:8px 12px;border-radius:10px;background:var(--bar);color:var(--bar-ink)}
@@ -431,7 +433,7 @@ html,body,*{touch-action:manipulation}   /* every element: the rule doesn't pass
     <button class="btn" data-act="save" title="Ctrl+S">Save</button>
     <button class="btn adv" data-act="saveas" title="Ctrl+Shift+S">Save As…</button>
     <span class="sep"></span>
-    <button class="btn adv" data-act="copilot" aria-haspopup="menu" aria-expanded="false" title="Copy, paste or reformat steps with Copilot">Copilot ▾</button>
+    <button class="btn adv" data-act="copilot" aria-haspopup="menu" aria-expanded="false" title="Use Microsoft 365 Copilot to write, convert or clean up steps">✨ Copilot ▾</button>
     <button class="btn" data-act="ppe" title="Build a Required PPE image from tiles">🦺 PPE</button>
     <button class="btn adv" data-act="install" id="installBtn" title="Install StepSheet as an app" hidden>⤓ Install app</button>
     <span class="sep"></span>

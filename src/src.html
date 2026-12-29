@@ -247,6 +247,8 @@ h3{margin:2px 0 10px;font-size:14px}
 .lkrow:hover{background:var(--panel2)} .lkrow.on{background:rgba(47,123,224,.14);outline:2px solid #2f7be0;outline-offset:-2px} .lkn{font-weight:700;min-width:2.2em} .lkt{flex:1}
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root:not([data-theme="light"]) .callout.broken{background:#3a1515;color:#ffb3b3} }
 :root[data-theme="dark"] .callout{background:#3a2f10;color:#ffd970;border-color:#8a6d1a} :root[data-theme="dark"] .callout.broken{background:#3a1515;color:#ffb3b3}
+.cpsteps{margin:8px 0 10px;padding-left:22px;line-height:1.5} .cpsteps li{margin:3px 0}
+.cpshow summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin:4px 0} .cpshow textarea{margin-top:6px}
 .revnow.lchg{background:rgba(232,185,49,.18);border-radius:6px} .revnow .lks{display:inline-block;vertical-align:top}
 .revsec{display:inline-block;margin-bottom:6px;padding:2px 10px;border-radius:6px;background:var(--bar);color:var(--bar-ink);font-weight:700;font-size:12px} .revsec.chg{outline:2px solid #e8b931}
 .secbar{display:flex;align-items:center;gap:10px;margin:14px 0 -2px;padding:8px 12px;border-radius:10px;background:var(--bar);color:var(--bar-ink)}
@@ -420,7 +422,7 @@ html,body,*{touch-action:manipulation}   /* every element: the rule doesn't pass
     <button class="btn" data-act="save" title="Ctrl+S">Save</button>
     <button class="btn adv" data-act="saveas" title="Ctrl+Shift+S">Save As…</button>
     <span class="sep"></span>
-    <button class="btn adv" data-act="copilot" aria-haspopup="menu" aria-expanded="false" title="Copy, paste or reformat steps with Copilot">Copilot ▾</button>
+    <button class="btn adv" data-act="copilot" aria-haspopup="menu" aria-expanded="false" title="Use Microsoft 365 Copilot to write, convert or clean up steps">✨ Copilot ▾</button>
     <button class="btn" data-act="ppe" title="Build a Required PPE image from tiles">🦺 PPE</button>
     <button class="btn adv" data-act="install" id="installBtn" title="Install StepSheet as an app" hidden>⤓ Install app</button>
     <span class="sep"></span>
@@ -1073,6 +1075,20 @@ Format rules:
 - If a step sends the operator to another step (to diagnose a problem, a reference drawing, or where to go if a check fails), end it with a link tag using your step number: [Link: If it fails, go to Step 12] or [Link: Reference drawing: Step 30].
 - If the job has stations or departments, put a line "Section: <name>" on its own line before the first step of each one. Keep numbering the steps straight through.
 - First line: Title: <document title>`;
+const DOCX_PROMPT=`I attached a Word document with work instructions. Turn it into numbered work instruction steps for my StepSheet app. Read the WHOLE document, including tables, bullet lists, notes, warnings and picture captions.
+
+Rules:
+- Put the steps inside ONE code block so I can copy them exactly.
+- First line: Title: <the document's title>
+- One step per line, numbered straight through: 1. 2. 3.
+- Start each step with its type in brackets: [Work Content], [Check], [Verify], [Safety] or [Quality]. If a step of another type is also critical to quality, write it like [Check + Quality].
+- Start each step with an action verb. Put part names and tools in CAPS. Keep each step short (about 20 words); split long paragraphs into separate steps, one action or one picture each.
+- Keep EVERY detail exactly as written: part numbers, sizes, quantities, measurements, torque values, tools, PORT / STBD and other locations, and model or option conditions. Never guess, round or leave anything out. If something is unclear, keep the original words.
+- Warnings, cautions and PPE become their own [Safety] steps. Inspections become [Check] or [Verify] steps.
+- If the document has stations, departments or main headings, put a line "Section: <heading>" on its own line before the first step under it.
+- If a step sends the operator to another step (to diagnose a problem, a reference drawing, or where to go if a check fails), end it with a link tag using your step number: [Link: If it fails, go to Step 12].
+- If the document names a U.S. Coast Guard regulation (33 CFR) or ABYC standard for a step, end that step with it in brackets: [Code: ABYC H-24].
+- Do not include the pictures. AFTER the code block, add "## Pictures" and list each step number that had a picture in the document, with a few words about what the picture shows, so I can add the photos.`;
 const VWI_PROMPT=`Reformat these manufacturing work-instruction steps into clean Visual Work Instruction (VWI) steps. Improve HOW each step is written. Do NOT change the process, the order, or any technical detail.
 
 PICTURES COME FIRST (most important):
@@ -1246,23 +1262,53 @@ function toolbarMenu(btn){ const k=btn.dataset.menu;
 function wasteMenu(btn){ const i=+btn.dataset.wastemenu, t=D.tasks[i];
   openMenu(btn,WASTES.map(w=>({label:WASTE_NAMES[w],checked:!!t.wastes[w],run:()=>{ t.wastes[w]=!t.wastes[w]; changed(true); setTimeout(()=>{ const b=$(`[data-wastemenu="${i}"]`); b&&b.focus(); },0); }})),"left"); }
 function copilotMenu(btn){
-  openMenu(btn,[{label:"Copy steps for Copilot",run:()=>copilotDo("copy")},{label:"Paste steps from Copilot…",run:()=>copilotDo("paste")},{label:"Copilot prompt for new steps…",run:()=>copilotDo("prompt")},{label:"Reformat & bundle steps (VWI)…",run:()=>copilotDo("vwi")},"-",{label:"Fill in analysis with Copilot…",hint:"times, value, wastes",run:()=>copilotDo("analysis")}],"left"); }
+  openMenu(btn,COPILOT_ACTIONS.map(a=>a==="-"?a:{label:a.label,hint:a.hint,run:()=>copilotDo(a.k)}),"left"); }
+// Copilot helpers, named for what the person wants to do. Every one is a copy -> Copilot -> paste back round trip.
+const COPILOT_ACTIONS=[
+  {k:"docx",label:"Turn a Word document into steps…",hint:"attach it in Copilot"},
+  {k:"prompt",label:"Write new steps from scratch…",hint:"describe the job"},
+  {k:"vwi",label:"Clean up and combine my steps…",hint:"VWI style"},
+  {k:"analysis",label:"Fill in times and analysis…",hint:"time, value, wastes"},
+  {k:"copy",label:"Copy my steps (to ask Copilot anything)",hint:""},
+  "-",
+  {k:"paste",label:"Paste Copilot's answer…",hint:"brings the steps in"}];
+// The how-to shown in every "send to Copilot" window: where to go, what to do, how to come back.
+function copilotSteps(extra){ return `<ol class="cpsteps">
+  <li>Press <b>Copy</b> below.</li>
+  <li>Open <b>Microsoft 365 Copilot</b>: the Copilot app, Copilot in <b>Teams</b>, or <b>m365.cloud.microsoft</b> in your browser.</li>
+  ${extra||""}<li>Paste into the message box (<b>Ctrl+V</b>, or press and hold, then <b>Paste</b>) and send.</li>
+  <li>When Copilot finishes, press <b>Copy</b> under its answer (or on the grey box with the steps).</li>
+  <li>Come back here and tap <b>Paste Copilot's answer</b>.</li></ol>`; }
+function copilotSend(title,intro,text,extra){ modal(`<h2>${title}</h2>${intro}${copilotSteps(extra)}
+    <details class="cpshow"><summary>See what will be copied</summary><textarea readonly>${esc(text)}</textarea></details>
+    <div class="acts"><button class="lbtn" data-x>Close</button><button class="lbtn" data-p>Paste Copilot's answer…</button><button class="lbtn primary" data-c>Copy</button></div>`,
+  (d,c)=>{ d.querySelector("[data-x]").onclick=c; d.querySelector("[data-p]").onclick=()=>{ c(); pasteDialog(); };
+    d.querySelector("[data-c]").onclick=async()=>{ if(await copyText(text)){ toast("Copied. Now paste it into Copilot.",4000); d.querySelector("[data-c]").textContent="Copied ✓"; }
+      else { const det=d.querySelector("details"), ta=d.querySelector("textarea"); det.open=true; ta.focus(); ta.select(); toast(coarsePointer()?"Text selected. Tap Copy.":"Press Ctrl+C to copy",5000); } }; }); }
 async function copilotDo(k){
-    if(k==="copy"){ const t=stepsText(); if(await copyText(t)) toast("Steps copied. Paste them into Copilot.");
+    if(k==="docx") copilotSend("Turn a Word document into steps",`<p>Copilot reads your Word document and writes it as StepSheet steps. Use the <b>Copilot app or Teams</b>, not the Copilot button inside Word.</p>`,DOCX_PROMPT,
+      `<li><b>Attach your Word document</b>: press the <b>+</b> or 📎 next to the message box and pick the file (from OneDrive or your computer).</li>`);
+    if(k==="copy"){ const t=stepsText(); if(await copyText(t)) toast("Your steps are copied. Paste them into Copilot and ask it anything.",4500);
       else modal(`<h2>Copy steps</h2><p>${coarsePointer()?"Select all the text and tap Copy:":"Select all (Ctrl+A) and copy (Ctrl+C):"}</p><textarea readonly>${esc(t)}</textarea><div class="acts"><button class="lbtn primary" data-x>Done</button></div>`,(d,c)=>{ d.querySelector("textarea").select(); d.querySelector("[data-x]").onclick=c; }); }
-    if(k==="prompt") modal(`<h2>Copilot prompt</h2><p>Paste this into Microsoft 365 Copilot, fill in the job, then bring its answer back with <b>Paste steps from Copilot</b>.</p><textarea id="pr">${esc(COPILOT_PROMPT)}</textarea><div class="acts"><button class="lbtn" data-x>Close</button><button class="lbtn primary" data-c>Copy prompt</button></div>`,
-      (d,c)=>{ d.querySelector("[data-x]").onclick=c; d.querySelector("[data-c]").onclick=async()=>{ const ta=d.querySelector("textarea"); if(await copyText(ta.value)) toast("Prompt copied"); else { ta.select(); toast(coarsePointer()?"Text selected. Tap Copy.":"Press Ctrl+C to copy"); } }; });
-    if(k==="vwi"){ const t=vwiSourceText(); modal(`<h2>Reformat steps (VWI format)</h2><p>Paste this into Microsoft 365 Copilot. It rewrites your steps to your VWI standard and <b>bundles actions that can share one picture</b> into a single step. Bring the answer back with <b>Paste steps from Copilot</b> &rarr; <b>Review &amp; replace</b>, then accept or skip each step. Photos stay with their step, even where actions were bundled.</p><textarea id="vw">${esc(t)}</textarea><div class="acts"><button class="lbtn" data-x>Close</button><button class="lbtn primary" data-c>Copy</button></div>`,
-      (d,c)=>{ d.querySelector("[data-x]").onclick=c; d.querySelector("[data-c]").onclick=async()=>{ const ta=d.querySelector("textarea"); if(await copyText(ta.value)) toast("Copied. Paste into Copilot."); else { ta.select(); toast(coarsePointer()?"Text selected. Tap Copy.":"Press Ctrl+C to copy"); } }; }); }
+    if(k==="prompt") modal(`<h2>Write new steps from scratch</h2><p>Tell Copilot about the job and it writes the steps for you.</p>
+      <label class="hint" for="prJob">What's the job? (for example: install the stern rail on a 22 ft pontoon)</label>
+      <input class="f" id="prJob" style="width:100%;box-sizing:border-box;margin:4px 0 6px" autocomplete="off">${copilotSteps()}
+      <div class="acts"><button class="lbtn" data-x>Close</button><button class="lbtn" data-p>Paste Copilot's answer…</button><button class="lbtn primary" data-c>Copy</button></div>`,
+      (d,c)=>{ d.querySelector("[data-x]").onclick=c; d.querySelector("[data-p]").onclick=()=>{ c(); pasteDialog(); };
+        d.querySelector("[data-c]").onclick=async()=>{ const job=d.querySelector("#prJob").value.trim(), t=COPILOT_PROMPT.replace("<describe the job>",job||"<describe the job>");
+          if(await copyText(t)){ toast(job?"Copied. Now paste it into Copilot.":"Copied. In Copilot, replace <describe the job> with your job.",4500); d.querySelector("[data-c]").textContent="Copied ✓"; } else modal(`<h2>Copy this</h2><textarea readonly>${esc(t)}</textarea><div class="acts"><button class="lbtn primary" data-x>Done</button></div>`,(e,cc)=>{ e.querySelector("textarea").select(); e.querySelector("[data-x]").onclick=cc; }); };
+        setTimeout(()=>d.querySelector("#prJob").focus(),30); });
+    if(k==="vwi") copilotSend("Clean up and combine my steps",`<p>Copilot rewrites your steps in the VWI style and <b>combines actions that can share one picture</b>. When you paste the answer back, you choose <b>Review &amp; replace</b> and okay or skip each step. Photos, sections, links and times stay with their steps.</p>`,vwiSourceText());
     if(k==="paste") pasteDialog();
     if(k==="analysis") analysisDialog();
 }
 async function exportCsv(){ const base=(D.name||"untitled").replace(/\.soe$/i,""); const r=await saveBlob(base+" steps.csv",new Blob([csvText()],{type:"text/csv"}),[{description:"CSV",accept:{"text/csv":[".csv"]}}]); if(r.status==="saved") toast("Saved "+r.name); }
 function pasteDialog(){
-  modal(`<h2>Paste steps from Copilot</h2><p>Paste a numbered list. A tag in brackets at the start of a step sets its type: <code>[Work Content]</code>, <code>[Check]</code>, <code>[Verify]</code>, <code>[Safety]</code>, <code>[Quality]</code>. Add <code>+ Quality</code> to another type to mark it quality-critical, e.g. <code>[Check + Quality]</code>. A <code>[Code: ABYC E-11]</code> tag at the end of a step fills its USCG / ABYC Code box. A <code>Title:</code> line sets the header title.</p>
+  modal(`<h2>Paste Copilot's answer</h2><p>In Copilot, press <b>Copy</b> under its answer, then paste it in the box below (<b>Ctrl+V</b>, or press and hold, then <b>Paste</b>). Paste the whole answer; StepSheet finds the steps.</p>
+    <details class="cpshow"><summary>What StepSheet understands</summary><p class="hint">Numbered steps. A tag in brackets at the start of a step sets its type: <code>[Work Content]</code>, <code>[Check]</code>, <code>[Verify]</code>, <code>[Safety]</code>, <code>[Quality]</code>. Add <code>+ Quality</code> to another type to mark it quality-critical, e.g. <code>[Check + Quality]</code>. A <code>[Code: ABYC E-11]</code> tag at the end of a step fills its USCG / ABYC Code box. A <code>Title:</code> line sets the header title.</p></details>
     <textarea id="pasteBox" placeholder="Title: Standard Rail Layout&#10;1. [Safety] Wear REQUIRED P.P.E&#10;2. [Work Content] Mark STBD and PORT DOGHOUSE LOCATIONS"></textarea>
     <p class="hint" id="pastePrev">Nothing pasted yet.</p>
-    <div class="acts"><button class="lbtn" data-x>Cancel</button><button class="lbtn" data-a="append">Add to bottom</button><button class="lbtn primary" data-a="review">Review &amp; replace…</button></div>`,
+    <div class="acts"><button class="lbtn" data-x>Cancel</button><button class="lbtn" data-a="append" title="Keep my steps and add these after them">Add after my steps</button><button class="lbtn primary" data-a="review" title="Check each new step, then swap it in for the old one">Review &amp; replace…</button></div>`,
   (d,close)=>{ const ta=d.querySelector("textarea"), pv=d.querySelector("#pastePrev");
     ta.oninput=()=>{ const r=parseSteps(ta.value); pv.textContent=r.steps.length?`${r.steps.length} steps found`+(r.title?`, title "${r.title}"`:"")+`. First: [${r.steps[0].type}] ${r.steps[0].caption.slice(0,80)}`:"No numbered steps found yet."; };
     d.querySelector("[data-x]").onclick=close;
@@ -1586,11 +1632,7 @@ function renderOpt(){ const d=D;
   ${coarsePointer()?`<div class="card copilot-card"><h3>Copilot</h3>
     <p class="hint">Write or clean up steps with Microsoft 365 Copilot. Copy from here, paste into Copilot, then bring its answer back.</p>
     <div class="cpgrid">
-      <button class="lbtn" data-cp="copy">Copy steps for Copilot</button>
-      <button class="lbtn primary" data-cp="paste">Paste steps from Copilot…</button>
-      <button class="lbtn" data-cp="prompt">Prompt for new steps…</button>
-      <button class="lbtn" data-cp="vwi">Reformat &amp; bundle steps (VWI)…</button>
-      <button class="lbtn" data-cp="analysis">Fill in times with Copilot…</button>
+      ${COPILOT_ACTIONS.filter(a=>a!=="-").map(a=>`<button class="lbtn${a.k==="paste"?" primary":""}" data-cp="${a.k}">${esc(a.label)}</button>`).join("\n      ")}
     </div></div>`:""}
   <div class="card"><h3>Header</h3>${Object.entries(HEADER_LABELS).map(([k,l])=>`<div class="fr"><label for="h_${k}">${l}</label><input class="f" id="h_${k}" data-h="${k}" value="${esc(d.header[k])}" placeholder="${esc(HEADER_HINTS[k]||"")}" spellcheck="true"></div>`).join("")}
     <div class="fr"><label>Logo</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${d.logo_id&&d.images[d.logo_id]?`${imgTag(d.logo_id,"logoprev","Logo")}`:'<span class="hint">None</span>'}<button class="lbtn" data-act="logo">Choose…</button>${d.logo_id?'<button class="lbtn danger" data-act="nologo">Remove</button>':""}</div></div>
